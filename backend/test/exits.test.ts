@@ -313,7 +313,7 @@ describe("Resignation & exit clearance", () => {
     }
   });
 
-  test("GET /exits/:id/history is HR/Finance/Admin only; 403 for the employee and the Line Manager, 404 if they cannot see the case at all", async () => {
+  test("GET /exits/:id/history is HR/Finance/Admin only; 403 for the employee, the Line Manager and anyone with no visibility at all; 404 only for an id that does not exist", async () => {
     const hr = await as("hr").get(`/exits/${exit.sara}/history`);
     ok(hr);
     assert.ok(hr.data.length > 0, "the audited actions on this case");

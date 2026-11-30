@@ -31,12 +31,11 @@ type Dashboard = {
   recent: RequestRow[];
   tasks: { requestId: number; type: string; title: string; typeLabel: string; step: string; employee: string; pendingSince: string }[];
   latestPayslip: { id: number; monthName: string; month: number; year: number; netPay: number } | null;
-  nextLeave: { leaveType: string; startDate: string; endDate: string; days: number } | null;
   rules: { lateAfter: string; payslipsDueDay: number; annualCarryForwardMax: number | null };
   hr: { lateWarningsThisMonth: number; activeEmployees: number; onLeaveToday: number } | null;
   team: { onLeaveToday: number } | null;
   unreadNotifications: number;
-  myTasks: { toDo: number; inProgress: number; overdueCount: number };
+  myTasks: { toDo: number; inProgress: number };
 };
 
 type MonthAttendance = { summary: AttendanceSummary; days: AttendanceDay[]; rules: { lateAfter: string } };

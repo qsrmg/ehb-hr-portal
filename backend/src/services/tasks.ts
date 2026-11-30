@@ -319,15 +319,13 @@ export async function teamSummary(user: AuthUser, scope: TaskScope) {
 
 /** For the dashboard widget. */
 export async function myTasksSummary(employeeId: number) {
-  const today = toDate(nowParts().ymd);
-  const rows = await prisma.task.findMany({ where: { assigneeId: employeeId, archivedAt: null }, select: { status: true, dueDate: true } });
-  let toDoCount = 0, inProgressCount = 0, overdueCount = 0;
+  const rows = await prisma.task.findMany({ where: { assigneeId: employeeId, archivedAt: null }, select: { status: true } });
+  let toDoCount = 0, inProgressCount = 0;
   for (const r of rows) {
     if (r.status === "TODO") toDoCount++;
     if (r.status === "IN_PROGRESS") inProgressCount++;
-    if (r.status !== "DONE" && r.dueDate && r.dueDate < today) overdueCount++;
   }
-  return { toDo: toDoCount, inProgress: inProgressCount, overdueCount };
+  return { toDo: toDoCount, inProgress: inProgressCount };
 }
 
 /** Daily job: one notification per assignee with overdue tasks, skipping weekends and holidays (Asia/Karachi). */

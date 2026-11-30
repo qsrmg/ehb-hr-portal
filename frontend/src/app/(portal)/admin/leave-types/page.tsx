@@ -86,6 +86,7 @@ export default function LeaveTypesPage() {
       <Card title="Leave types">
         {loading ? <Spinner /> : error ? <Alert>{error}</Alert> : (
           <div className="[&_th]:px-2">
+            <p className="mb-2 text-xs text-slate-500">Untick &ldquo;Active&rdquo; to stop a leave type being applied for; existing requests and balance history stay visible.</p>
             <Table head={["Type", "Days / year", "Notice days", "Document after (days)", "Carry forward max", "Pro-rata", "Paid", "HR approval", "Applies to", "Active", ""]}>
               {data?.map((t) => <Row key={`${t.id}-${JSON.stringify(t)}`} type={t} onSaved={(m) => { setSavedMsg(m); reload(); }} />)}
             </Table>
