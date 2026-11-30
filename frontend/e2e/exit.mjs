@@ -112,13 +112,13 @@ ctx.laptop = await admin("POST", "/assets", { categoryId: laptopCategory.id, nam
 await admin("POST", `/assets/${ctx.laptop.id}/issue`, { assigneeType: "EMPLOYEE", employeeId: ali.id });
 
 // ---------- 1. Resign ----------
-await step(1, "Ali resigns with a last day before his 30-day notice ends", async ({ check, shot: s }) => {
+await step(1, "Ali resigns with a last day before his 60-day notice ends", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/requests`);
     await page.getByRole("link", { name: "Resignation" }).click();
     await visible(page, "Your notice period is");
     const noticeText = await page.getByText("Your notice period is").innerText();
-    if (!noticeText.includes("30 days") || !noticeText.includes(day(30))) throw new Error(`Unexpected notice: ${noticeText}`);
+    if (!noticeText.includes("60 days") || !noticeText.includes(day(60))) throw new Error(`Unexpected notice: ${noticeText}`);
     check(`Notice shown: ${noticeText}`);
     await page.getByLabel(/^Proposed last working day/).fill(day(10));
     await visible(page, "This is before your notice period ends");
@@ -158,13 +158,13 @@ await step(2, "Hamza recommends early release and approves; Sara (a colleague) c
 });
 
 // ---------- 3. HR ----------
-await step(3, "Ayesha approves with a 20-day shortfall (not waived); exit clearance opens and everyone is told", async ({ check, shot: s }) => {
+await step(3, "Ayesha approves with a 50-day shortfall (not waived); exit clearance opens and everyone is told", async ({ check, shot: s }) => {
   await as("hr@ehb.local", async (page) => {
     await page.goto(`${BASE}/requests/${ctx.request}`);
     const lwd = page.getByLabel(/^Last working day/);
     if ((await lwd.inputValue()) !== day(10)) throw new Error(`Default last working day ${await lwd.inputValue()}`);
-    await visible(page, "Waive the notice shortfall of 20 days");
-    check(`Last working day ${day(10)} pre-filled; shortfall of 20 days offered for waiving`);
+    await visible(page, "Waive the notice shortfall of 50 days");
+    check(`Last working day ${day(10)} pre-filled; shortfall of 50 days offered for waiving`);
     s(await snap(page, "step3-hr-decision"));
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await visible(page, "Approved.", { exact: true });
@@ -175,7 +175,7 @@ await step(3, "Ayesha approves with a 20-day shortfall (not waived); exit cleara
       const text = await cardStatus(page, area);
       if (!text.includes(status)) throw new Error(`${area}: ${text.join(" | ")}`);
     }
-    await visible(page, "20 day(s), deducted by Finance");
+    await visible(page, "50 day(s), deducted by Finance");
     check(`Exit case #${ctx.exit}: IT / Admin, Line Manager, HR pending; Finance waits`);
     s(await snap(page, "step3-exit-case"));
   });
@@ -243,9 +243,9 @@ await step(7, "Bilal records the final settlement with the notice shortfall and 
   await as("finance@ehb.local", async (page) => {
     await page.goto(`${BASE}/exits/${ctx.exit}`);
     const form = page.locator("section", { has: page.getByRole("heading", { name: "Final settlement (Finance)" }) });
-    await form.locator("input[value*='20 day(s) of the 30-day notice period not served']").waitFor();
+    await form.locator("input[value*='50 day(s) of the 60-day notice period not served']").waitFor();
     await form.locator("input[value*='unused Annual Leave day(s)']").waitFor();
-    check("Pre-filled: 20 days of notice not served, unused Annual Leave days");
+    check("Pre-filled: 50 days of notice not served, unused Annual Leave days");
     await form.getByRole("button", { name: "Record final settlement and clear Finance" }).click();
     await form.getByText(/Enter the amount/).waitFor();
     check("Refused until the amounts are entered");

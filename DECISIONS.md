@@ -60,7 +60,7 @@ Tick each line and write the agreed value. Every item can be changed later in th
 | ✓ | Setting | Now | Agreed |
 |---|---|---|---|
 | ☐ | Asset categories, and which must be returned on exit | 17 categories (accessories: no) | |
-| ☐ | Resignation notice: confirmed / on probation | 30 / 7 days | |
+| ☐ | Resignation notice: confirmed / on probation | 60 / 7 days | |
 | ☐ | Pay out unused Annual Leave in the final settlement | On | |
 | ☐ | Experience and relieving letter wording, signatory | Draft wording, signed by the HR user who issues them | |
 | ☐ | Approved headcount per department | Not set (no limit) | |

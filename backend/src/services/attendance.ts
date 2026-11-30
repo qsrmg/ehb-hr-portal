@@ -282,4 +282,16 @@ export async function countWorkingDays(start: Date, end: Date) {
   return eachDay(start, end).filter((d) => !isWeekend(d) && !holidays.has(ymd(d))).length;
 }
 
+/** The date n working days after start, skipping weekends and public holidays (same definition as countWorkingDays). */
+export async function addWorkingDays(start: Date, n: number) {
+  const holidays = await holidayMap(start, addDays(start, n * 3 + 14)); // generous window: covers n even with holidays
+  let d = start;
+  let remaining = n;
+  while (remaining > 0) {
+    d = addDays(d, 1);
+    if (!isWeekend(d) && !holidays.has(ymd(d))) remaining--;
+  }
+  return d;
+}
+
 export { addDays };

@@ -11,9 +11,9 @@ import { currentUser, hasRole, requireAuth, requireRole, type AuthUser } from ".
 import { assetClearance } from "../services/assets.js";
 import { exitLetterPdf, EXIT_LETTERS, type ExitLetterKind } from "../services/pdf.js";
 import {
-  afterParallelCleared, AREA_LABELS, canClear, canToggleChecklistItem, createExitCase, deactivateForExit, EXIT_TYPE_LABELS,
-  exitCaseOpened, exitHistory, exitSendEmail, handoverFor, handoverWarning, noticeFor, openExitCase, PARALLEL_AREAS,
-  setChecklistItemStatus, settlementDraft, SETTLEMENT_KIND_LABELS,
+  afterParallelCleared, AREA_LABELS, canClear, canToggleChecklistItem, clearanceDueDate, createExitCase, deactivateForExit,
+  EXIT_TYPE_LABELS, exitCaseOpened, exitHistory, exitSendEmail, handoverFor, handoverWarning, noticeFor, openExitCase,
+  PARALLEL_AREAS, setChecklistItemStatus, settlementDraft, SETTLEMENT_KIND_LABELS,
 } from "../services/exits.js";
 import { round2 } from "../services/expenses.js";
 import type { ClearanceArea, ExitChecklistItemStatus, Prisma } from "../generated/prisma/client.js";
@@ -223,6 +223,7 @@ exitsRouter.get("/:id", async (req, res) => {
     noticeGivenOn: ymd(c.noticeGivenOn),
     noticeDays: c.noticeDays,
     noticeEndDate: c.noticeEndDate ? ymd(c.noticeEndDate) : null,
+    clearanceDueBy: ymd(await clearanceDueDate(c.lastWorkingDay)),
     shortfallDays: c.shortfallDays,
     shortfallWaived: c.shortfallWaived,
     startedBy: c.startedBy.fullName,

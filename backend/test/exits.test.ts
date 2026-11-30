@@ -2,8 +2,9 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
-import { addDays, todayYmd, toDate, ymd } from "../src/lib/dates.js";
-import { deactivateDueExits } from "../src/services/exits.js";
+import { addDays, isWeekend, todayYmd, toDate, ymd } from "../src/lib/dates.js";
+import { deactivateDueExits, clearanceDueDate } from "../src/services/exits.js";
+import { addWorkingDays } from "../src/services/attendance.js";
 import { evaluateLeave } from "../src/services/leave.js";
 import { futureWorkday, outbox, PASSWORD, resetDatabase, startServer, useMemoryTransport } from "./helpers.js";
 
@@ -31,6 +32,7 @@ describe("Resignation & exit clearance", () => {
     return res.data.id as number;
   };
   const caseOf = async (requestId: number) => (await prisma.exitCase.findUniqueOrThrow({ where: { requestId } })).id;
+  const setSetting = (key: string, value: string) => prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
 
   before(async () => {
     await resetDatabase();
@@ -75,12 +77,12 @@ describe("Resignation & exit clearance", () => {
     await api.close();
   });
 
-  test("a resignation goes Line Manager → HOD → HR, with a 30-day notice (7 days on probation)", async () => {
-    const ali = await resign("ali", day(30));
+  test("a resignation goes Line Manager → HOD → HR, with a 60-day notice (7 days on probation)", async () => {
+    const ali = await resign("ali", day(60));
     const detail = (await as("ali").get(`/requests/${ali}`)).data;
     assert.deepEqual(detail.steps.map((s: { label: string }) => s.label), ["Line Manager", "HOD", "HR"]);
-    assert.equal(detail.resignation.noticeDays, 30);
-    assert.equal(detail.resignation.noticeEndDate, day(30));
+    assert.equal(detail.resignation.noticeDays, 60);
+    assert.equal(detail.resignation.noticeEndDate, day(60));
     assert.equal(detail.resignation.onProbation, false);
     resignation.ali = ali;
 
@@ -98,7 +100,7 @@ describe("Resignation & exit clearance", () => {
   });
 
   test("an HOD's resignation goes to Management in place of the HOD; the employee can withdraw before HR approves", async () => {
-    const nadia = await resign("nadia", day(30));
+    const nadia = await resign("nadia", day(60));
     const detail = (await as("nadia").get(`/requests/${nadia}`)).data;
     assert.deepEqual(detail.steps.map((s: { label: string }) => s.label), ["Line Manager", "Management (in place of HOD)", "HR"]);
     ok(await as("ceo").post(`/requests/${nadia}/approve`, {}));
@@ -118,7 +120,7 @@ describe("Resignation & exit clearance", () => {
     const atHr = (await as("hr").get(`/requests/${resignation.ali}`)).data;
     assert.equal(atHr.resignation.decision, "FINAL");
     assert.equal(atHr.resignation.mayReleaseEarly, false);
-    assert.equal(atHr.resignation.defaultLastWorkingDay, day(30));
+    assert.equal(atHr.resignation.defaultLastWorkingDay, day(60));
     const tooEarly = await as("hr").post(`/requests/${resignation.ali}/approve`, { lastWorkingDay: day(10) });
     assert.equal(tooEarly.status, 400);
     assert.match(tooEarly.data.message, /did not recommend early release/);
@@ -126,7 +128,7 @@ describe("Resignation & exit clearance", () => {
     ok(await as("hr").post(`/requests/${resignation.ali}/approve`, {}));
     exit.ali = await caseOf(resignation.ali!);
     const c = await prisma.exitCase.findUniqueOrThrow({ where: { id: exit.ali }, include: { clearances: true } });
-    assert.equal(ymd(c.lastWorkingDay), day(30));
+    assert.equal(ymd(c.lastWorkingDay), day(60));
     assert.equal(c.shortfallDays, 0);
     assert.deepEqual(c.clearances.map((x) => `${x.area}:${x.status}`).sort(), ["FINANCE:WAITING", "HR:PENDING", "IT_ADMIN:PENDING", "LINE_MANAGER:PENDING"]);
     assert.equal(c.clearances.find((x) => x.area === "LINE_MANAGER")?.approverId, id.hamza);
@@ -377,7 +379,7 @@ describe("Resignation & exit clearance", () => {
     const leaveDay = futureWorkday(14);
     const leave = await api.call(token.zara!, "POST", "/requests/leave", { leaveTypeId: annualLeave, startDate: leaveDay, endDate: leaveDay, reason: "Family event" });
     ok(leave, 201);
-    const hamza: number = await resign("hamza", day(30));
+    const hamza: number = await resign("hamza", day(60));
     // Hamza's line manager is Nadia, who is also the HOD: one step for her, then HR.
     ok(await as("nadia").post(`/requests/${hamza}/approve`, {}));
     const atHr = (await as("hr").get(`/requests/${hamza}`)).data;
@@ -420,8 +422,65 @@ describe("Resignation & exit clearance", () => {
     assert.equal(c.typeLabel, "Termination");
     assert.deepEqual(c.clearanceCards.map((x: { area: string; status: string }) => `${x.area}:${x.status}`), ["IT_ADMIN:PENDING", "LINE_MANAGER:PENDING", "HR:PENDING", "FINANCE:WAITING"]);
     assert.equal(c.shortfallDays, 0);
+    assert.equal(c.clearanceDueBy, ymd(await clearanceDueDate(toDate(day(5)))), "7 working days after the last working day (Resignation & Exit Policy §5)");
     assert.equal((await as("zara").get(`/exits/${res.data.id}`)).data.reason, "Contract breach");
     assert.equal((await as("hr").post("/exits", { employeeId: id.zara, type: "OTHER", reason: "Twice", noticeGivenOn: todayYmd(), lastWorkingDay: day(5) })).status, 400);
     assert.equal((await as("zara").post("/exits", { employeeId: id.ali, type: "OTHER", reason: "Not HR", noticeGivenOn: todayYmd(), lastWorkingDay: day(5) })).status, 403);
+  });
+
+  test("clearance due date: 7 working days after the last working day, skipping weekends and the same public-holiday calendar Leave/Attendance use", async () => {
+    const start = toDate(todayYmd());
+    const withoutHoliday = await clearanceDueDate(start);
+    assert.equal(isWeekend(withoutHoliday), false, "the due date itself always lands on a working day");
+
+    // A holiday on what would otherwise be the 7th working day pushes the due date one working day later —
+    // addWorkingDays/clearanceDueDate reads the same Holiday table as countWorkingDays (Leave/Attendance).
+    await prisma.holiday.create({ data: { date: withoutHoliday, name: "Test holiday (exit clearance)" } });
+    try {
+      const withHoliday = await clearanceDueDate(start);
+      assert.ok(withHoliday.getTime() > withoutHoliday.getTime(), "the holiday is skipped, not counted as a working day");
+      assert.equal(isWeekend(withHoliday), false);
+      assert.equal(ymd(withHoliday), ymd(await addWorkingDays(start, 7)), "clearanceDueDate is exactly addWorkingDays(lastWorkingDay, 7)");
+    } finally {
+      await prisma.holiday.deleteMany({ where: { date: withoutHoliday } });
+    }
+  });
+
+  test("changing exit.noticeDays does not alter an already-raised resignation's stored notice period, or an already-open exit case's last working day", async () => {
+    // Nadia is both Line Manager and HOD here, so the chain collapses to Line Manager → HR (no separate HOD
+    // step) — and, unlike Hamza, she was never deactivated by an earlier test's completed exit.
+    const sample = await prisma.employee.findUniqueOrThrow({ where: { id: id.ali }, select: { passwordHash: true, departmentId: true } });
+    const noor = await prisma.employee.create({
+      data: {
+        code: "EHB-2024-900", email: "noor@test.local", fullName: "Noor Fatima", passwordHash: sample.passwordHash, mustChangePassword: false,
+        joiningDate: toDate("2024-01-01"), departmentId: sample.departmentId, managerId: id.nadia, roles: ["EMPLOYEE"],
+      },
+    });
+    id.noor = noor.id;
+    token.noor = await api.login("noor@test.local");
+
+    const raised = await as("noor").post("/requests/resignation", { reason: "Relocating", proposedLastDay: day(60) });
+    ok(raised, 201);
+    const before = (await as("noor").get(`/requests/${raised.data.id}`)).data;
+    assert.deepEqual(before.steps.map((s: { label: string }) => s.label), ["Line Manager", "HR"]);
+    assert.equal(before.resignation.noticeDays, 60);
+    assert.equal(before.resignation.noticeEndDate, day(60));
+
+    // HR changes the policy setting after the resignation was already raised: the pending request is unaffected.
+    await setSetting("exit.noticeDays", "45");
+    const afterSettingChange = (await as("noor").get(`/requests/${raised.data.id}`)).data;
+    assert.equal(afterSettingChange.resignation.noticeDays, 60, "an already-raised resignation keeps its originally computed notice period");
+    assert.equal(afterSettingChange.resignation.noticeEndDate, day(60));
+
+    try {
+      ok(await as("nadia").post(`/requests/${raised.data.id}/approve`, {}));
+      await setSetting("exit.noticeDays", "10"); // change again right before the exit case is opened
+      ok(await as("hr").post(`/requests/${raised.data.id}/approve`, {}));
+      const noorCase = await prisma.exitCase.findUniqueOrThrow({ where: { requestId: raised.data.id } });
+      assert.equal(noorCase.noticeDays, 60, "the exit case keeps the notice period computed when the resignation was raised, not the current setting");
+      assert.equal(ymd(noorCase.lastWorkingDay), day(60));
+    } finally {
+      await setSetting("exit.noticeDays", "60"); // restore the real default for any tests that run after this one
+    }
   });
 });

@@ -6,6 +6,7 @@ import { employeeIdsWithRole, notify } from "../lib/notify.js";
 import { HttpError } from "../middleware/error.js";
 import { hasRole, type AuthUser } from "../middleware/auth.js";
 import { assetClearance } from "./assets.js";
+import { addWorkingDays } from "./attendance.js";
 import { balancesFor } from "./leave.js";
 import { advanceDue, approvedTotal } from "./travel.js";
 import { round2 } from "./expenses.js";
@@ -42,6 +43,9 @@ export async function noticeFor(employeeId: number, givenOn: Date) {
   const noticeDays = Number(onProbation ? settings["exit.probationNoticeDays"] : settings["exit.noticeDays"]);
   return { onProbation, noticeDays, noticeEndDate: addDays(givenOn, noticeDays) };
 }
+
+/** Resignation & Exit Policy §5: clearance due date, 7 working days after the last working day (display only). */
+export const clearanceDueDate = (lastWorkingDay: Date) => addWorkingDays(lastWorkingDay, 7);
 
 /** Line Manager → HOD → HR. An HOD's own resignation goes to Management in place of the HOD. */
 export async function resignationChain(employeeId: number): Promise<StepSpec[]> {

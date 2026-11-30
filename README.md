@@ -112,7 +112,7 @@ One command runs every browser test (design screenshots, Travel, My Inventory, R
 ## Resignation & exit clearance
 
 - **Resignation** (My Requests → Resignation): Line Manager → HOD → HR. For an HOD's own resignation, Management takes the HOD step. The employee can withdraw it until HR's final approval; after that only HR can cancel the exit.
-- **Notice period:** 30 days for confirmed staff, 7 days on probation (until the *On probation until* date on the employee record). Both are in *Rules & Settings*.
+- **Notice period:** 60 days for confirmed staff, 7 days on probation (until the *On probation until* date on the employee record). Both are in *Rules & Settings*.
 - **Early release:** if the proposed last day is before the notice ends, the Line Manager recommends (or not) and HR sets the last working day. Finance deducts the days not served unless HR waives them.
 - **Exit clearance** opens on HR's approval, or when HR starts an exit for a termination, end of contract or other reason (*Exit Clearance → Start an exit*):
   - IT / Admin, the Line Manager and HR clear in parallel;

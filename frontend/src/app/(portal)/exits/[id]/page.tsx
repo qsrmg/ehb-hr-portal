@@ -31,7 +31,7 @@ type ExitCase = {
   id: number; type: string; typeLabel: string; status: string; lastWorkingDay: string; deactivated: boolean; deactivatedAt: string | null;
   reason: string | null; requestId: number | null; startedBy: string;
   employee: { id: number; fullName: string; code: string; designation: string | null; department: string | null; manager: string | null; joiningDate: string; status: string; personalEmail?: string | null };
-  noticeGivenOn: string; noticeDays: number; noticeEndDate: string | null; shortfallDays: number; shortfallWaived: boolean;
+  noticeGivenOn: string; noticeDays: number; noticeEndDate: string | null; clearanceDueBy: string; shortfallDays: number; shortfallWaived: boolean;
   completed: { at: string; by: string | null } | null;
   cancelled: { at: string; by: string | null; reason: string | null } | null;
   clearanceCards: CardData[];
@@ -431,6 +431,7 @@ export default function ExitCasePage() {
               <Info label="Joined" value={fmtDate(c.employee.joiningDate)} />
               <Info label="Notice given on" value={fmtDate(c.noticeGivenOn)} />
               <Info label="Last working day" value={fmtDate(c.lastWorkingDay)} />
+              <Info label="Clearance due by" value={fmtDate(c.clearanceDueBy)} />
               {c.noticeEndDate && <Info label="Notice period" value={`${c.noticeDays} days, ends ${fmtDate(c.noticeEndDate)}`} />}
               {c.noticeEndDate && <Info label="Notice shortfall" value={c.shortfallDays ? `${c.shortfallDays} day(s)${c.shortfallWaived ? ", waived by HR" : ", deducted by Finance"}` : "None"} />}
               <Info label="Started by" value={c.startedBy} />

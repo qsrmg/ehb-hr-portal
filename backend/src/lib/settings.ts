@@ -30,7 +30,7 @@ export const SETTING_DEFAULTS = {
   "travel.hotelLimitPerNight": { value: "", label: "Hotel limit per night (PKR)", optional: true },
   "travel.settlementDays": { value: "15", label: "Days after return within which the trip settlement must be submitted" },
   // Resignation & exit clearance
-  "exit.noticeDays": { value: "30", label: "Resignation notice period for confirmed employees (days)" },
+  "exit.noticeDays": { value: "60", label: "Resignation notice period for confirmed employees (days) — Resignation & Exit Policy §3: two (2) months" },
   "exit.probationNoticeDays": { value: "7", label: "Resignation notice period during probation (days)" },
   "exit.leaveEncashment": { value: "1", label: "Pay out unused Annual Leave in the final settlement", boolean: true },
   "exit.sendEmails": { value: "1", label: "Also email exit clearance notifications, not just the in-app notification", boolean: true },
