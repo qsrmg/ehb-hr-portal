@@ -323,8 +323,13 @@ describe("Employee Assets Management Policy alignment", () => {
       const { notifyAssetVerificationDue } = await import("../src/services/assets.js");
       const soon = toDate(todayYmd());
       const in3Months = `${new Date(Date.UTC(soon.getUTCFullYear(), soon.getUTCMonth() + 3, soon.getUTCDate())).toISOString().slice(0, 10)}`;
-      const in7Months = `${new Date(Date.UTC(soon.getUTCFullYear(), soon.getUTCMonth() + 7, soon.getUTCDate())).toISOString().slice(0, 10)}`;
-      const in7MonthsPlus1Day = `${new Date(Date.UTC(soon.getUTCFullYear(), soon.getUTCMonth() + 7, soon.getUTCDate() + 1)).toISOString().slice(0, 10)}`;
+      const in7MonthsDate = new Date(Date.UTC(soon.getUTCFullYear(), soon.getUTCMonth() + 7, soon.getUTCDate()));
+      const in7Months = in7MonthsDate.toISOString().slice(0, 10);
+      // Stay within the same calendar month as in7Months: a naive "+1 day" can roll into the next month
+      // (e.g. 30 Nov is 7 months before 30 Jun, and 30 Jun + 1 day is 1 Jul), which would defeat this check.
+      const daysInThatMonth = new Date(Date.UTC(in7MonthsDate.getUTCFullYear(), in7MonthsDate.getUTCMonth() + 1, 0)).getUTCDate();
+      const laterSameMonthDay = Math.min(in7MonthsDate.getUTCDate() + 1, daysInThatMonth);
+      const in7MonthsPlus1Day = new Date(Date.UTC(in7MonthsDate.getUTCFullYear(), in7MonthsDate.getUTCMonth(), laterSameMonthDay)).toISOString().slice(0, 10);
       assert.equal(await notifyAssetVerificationDue(in7Months), 0, "no setting: never reminds");
       await setSetting("assets.auditReminderMonths", "6");
       assert.equal(await notifyAssetVerificationDue(in3Months), 0, "only 3 of the 6 months have passed: not yet due");
