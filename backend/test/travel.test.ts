@@ -311,6 +311,21 @@ describe("travel", () => {
       }
     });
 
+    test("a settlement submitted under a looser window is unaffected when the window is later tightened", async () => {
+      await setSetting("travel.settlementDays", "30"); // the window at submission time
+      await tripInPast(trip, 20); // valid then; would need justification under the new 10-day default
+      dates = await tripDates(trip);
+      const res = await settle("omar", trip, [fare()], [0]);
+      assert.equal(res.status, 201, res.data.message);
+      assert.equal((await detail("omar", res.data.id)).expense.lines[0].lateJustification, null, "no justification was asked for or stored");
+
+      await setSetting("travel.settlementDays", "10"); // tightened afterwards, as if this were the policy change
+      const unchanged = await detail("omar", res.data.id);
+      assert.equal(unchanged.expense.lines[0].lateJustification, null, "the stored line itself is untouched");
+      // Approving the already-submitted settlement does not re-run the window check against the new, tighter window.
+      assert.equal((await act("zara", res.data.id)).status, 200);
+    });
+
     test("chain is Line Manager → Finance", async () => {
       assert.deepEqual(await chain(await ok(settle("omar", trip, [fare()], [0]))), ["Line Manager: Zara Khan", "Finance"]);
     });

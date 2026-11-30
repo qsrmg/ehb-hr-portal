@@ -187,6 +187,19 @@ describe("expense claims", () => {
       assert.equal((await submit("ali", [line({ date: daysAgo(45) })])).status, 201);
     });
 
+    test("a claim submitted under a looser window is unaffected when the window is later tightened", async () => {
+      await setSetting("expense.maxAgeDays", "30"); // the window at submission time
+      const res = await submit("ali", [line({ date: daysAgo(20) })]); // valid then; would need justification under 10
+      assert.equal(res.status, 201, res.data.message);
+      assert.equal((await detail(res.data.id)).expense.lines[0].lateJustification, null, "no justification was asked for or stored");
+
+      await setSetting("expense.maxAgeDays", "10"); // tightened afterwards, as if this were the policy change
+      const unchanged = await detail(res.data.id);
+      assert.equal(unchanged.expense.lines[0].lateJustification, null, "the stored line itself is untouched");
+      // Approving the already-submitted claim does not re-run the age check against the new, tighter window.
+      assert.equal((await approve("hamza", res.data.id)).status, 200);
+    });
+
     test("amounts must be positive with at most 2 decimals", async () => {
       assert.equal((await submit("ali", [line({ amount: 0 })])).status, 400);
       assert.equal((await submit("ali", [line({ amount: 10.555 })])).status, 400);

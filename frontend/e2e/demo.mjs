@@ -101,7 +101,7 @@ await step("1.2", "Ali: dashboard, attendance, leave, pay slips, policies, inven
     await visible(page, "Dell Latitude 5440");
     await visible(page, "Google Workspace email");
     await snap(page, "ali-inventory");
-    check("Attendance, leave form, pay slips, policies (4), inventory (laptop and email account)");
+    check("Attendance, leave form, pay slips, policies, inventory (laptop and email account)");
   });
 });
 
