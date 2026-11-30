@@ -7,7 +7,7 @@ import { PASSWORD, resetDatabase, startServer, useMemoryTransport } from "./help
 
 type Line = {
   date: string; categoryId: number; description: string; amount: number;
-  noReceiptExplanation?: string; allowanceJustification?: string; keepReceiptId?: number;
+  noReceiptExplanation?: string; allowanceJustification?: string; lateJustification?: string; keepReceiptId?: number;
 };
 
 const daysAgo = (n: number) => ymd(addDays(toDate(todayYmd()), -n));
@@ -167,13 +167,22 @@ describe("expense claims", () => {
   });
 
   describe("dates and amounts", () => {
-    test("no expenses older than 30 days, and none in the future", async () => {
-      assert.match((await submit("ali", [line({ date: daysAgo(31) })])).data.message, /older than 30 days/);
+    test("an expense more than 10 days old is refused without a late-claim justification; future dates are always refused", async () => {
+      assert.match((await submit("ali", [line({ date: daysAgo(11) })])).data.message, /more than 10 days old; explain why it is being claimed late/);
       assert.match((await submit("ali", [line({ date: daysAgo(-1) })])).data.message, /in the future/);
-      assert.equal((await submit("ali", [line({ date: daysAgo(30) })])).status, 201);
+      assert.equal((await submit("ali", [line({ date: daysAgo(10) })])).status, 201, "within the window needs no justification");
     });
 
-    test("the 30 days are a setting", async () => {
+    test("a late expense is accepted with a justification, flagged to the Line Manager and to Finance", async () => {
+      const res = await submit("ali", [line({ date: daysAgo(20), lateJustification: "Receipt was mailed to me late by the vendor" })]);
+      assert.equal(res.status, 201, res.data.message);
+      for (const who of ["hamza", "fin"]) {
+        const d = await detail(res.data.id, who);
+        assert.match(d.expense.lines[0].lateJustification, /Receipt was mailed to me late/);
+      }
+    });
+
+    test("the 10-day window is a setting", async () => {
       await setSetting("expense.maxAgeDays", "60");
       assert.equal((await submit("ali", [line({ date: daysAgo(45) })])).status, 201);
     });

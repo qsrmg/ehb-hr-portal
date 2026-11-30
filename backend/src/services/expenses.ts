@@ -16,6 +16,7 @@ export const expenseLineSchema = z.object({
     .refine((v) => Number.isInteger(Math.round(v * 100)) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Amounts can have at most 2 decimals"),
   noReceiptExplanation: z.string().trim().max(500).optional().default(""),
   allowanceJustification: z.string().trim().max(500).optional().default(""),
+  lateJustification: z.string().trim().max(500).optional().default(""),
   /** Resubmitting: keep the receipt already uploaded for this line. */
   keepReceiptId: z.coerce.number().int().optional(),
   /** Live check only: the form says whether a receipt file is chosen. */
@@ -82,7 +83,7 @@ export async function evaluateExpense(employeeId: number, lines: ExpenseLineInpu
     else if (cat.scope !== "LOCAL") errors.push(`${n}: ${cat.name} is a travel cost; claim it in the trip settlement`);
     if (!isYmd(l.date)) errors.push(`${n}: the date is not valid`);
     else if (l.date > today) errors.push(`${n}: the date is in the future`);
-    else if (l.date < oldest) errors.push(`${n}: expenses older than ${rules.maxAgeDays} days cannot be claimed`);
+    else if (l.date < oldest && !l.lateJustification) errors.push(`${n}: this expense is more than ${rules.maxAgeDays} days old; explain why it is being claimed late`);
     if (!l.hasReceipt) {
       if (l.amount >= rules.receiptOptionalBelow) errors.push(`${n}: attach a receipt (required for ${pkr(rules.receiptOptionalBelow)} and above)`);
       else if (!l.noReceiptExplanation) errors.push(`${n}: attach a receipt or explain why there is none`);

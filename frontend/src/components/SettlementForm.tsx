@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
 import { post, put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import { fmtDate, fmtMoney } from "@/lib/format";
+import { fmtDate, fmtMoney, todayYmd } from "@/lib/format";
 import type { ExpenseCategory } from "@/components/ExpenseForm";
 
 type Info = {
@@ -24,13 +24,14 @@ type LineState = {
 
 export type SettlementInitial = {
   travelRequestId: number;
-  lines: { kind: Kind; date: string; categoryId: number | null; description: string; amount: number; quantity: number | null; noReceiptExplanation: string | null; receipt: { id: number; fileName: string } | null }[];
+  lines: { kind: Kind; date: string; categoryId: number | null; description: string; amount: number; quantity: number | null; noReceiptExplanation: string | null; lateJustification: string | null; receipt: { id: number; fileName: string } | null }[];
 };
 
 let nextKey = 1;
 const KIND_LABELS: Record<Kind, string> = { STANDARD: "Expense with receipt", HOTEL: "Hotel (self-booked)", PER_DIEM: "Daily allowance", MILEAGE: "Mileage (own car)" };
 
-const toPayload = (l: LineState) => ({
+// The settlement window is submission-wide, not per line — one shared justification covers every line.
+const toPayload = (l: LineState, lateJustification: string) => ({
   kind: l.kind,
   date: l.date,
   ...(l.kind === "STANDARD" ? { categoryId: Number(l.categoryId) } : {}),
@@ -38,6 +39,7 @@ const toPayload = (l: LineState) => ({
   amount: Number(l.amount) || 0,
   ...(l.kind !== "STANDARD" ? { quantity: Number(l.quantity) || 0 } : {}),
   noReceiptExplanation: l.file || l.keepReceipt ? "" : l.noReceiptExplanation,
+  lateJustification,
   ...(l.keepReceipt && !l.file ? { keepReceiptId: l.keepReceipt.id } : {}),
 });
 
@@ -53,11 +55,13 @@ export function SettlementForm({ travelRequestId, onDone, requestId, initial }: 
         }))
       : [],
   );
+  const [lateJustification, setLateJustification] = useState(initial?.lines.find((l) => l.lateJustification)?.lateJustification ?? "");
   const [check, setCheck] = useState<(Check & { key: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const trip = info.data;
+  const isLate = !!trip && todayYmd() > trip.window.closes;
   const newLine = (kind: Kind = "STANDARD"): LineState => ({
     key: nextKey++, kind, date: trip?.departDate ?? "", categoryId: "", amount: "", file: null, keepReceipt: null, noReceiptExplanation: "",
     quantity: kind === "PER_DIEM" && trip ? String(Math.round((Date.parse(trip.returnDate) - Date.parse(trip.departDate)) / 86_400_000) + 1) : "",
@@ -65,7 +69,7 @@ export function SettlementForm({ travelRequestId, onDone, requestId, initial }: 
   });
   const update = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
-  const checkKey = lines.length ? JSON.stringify(lines.map((l) => ({ ...toPayload(l), hasReceipt: !!(l.file || l.keepReceipt) }))) : null;
+  const checkKey = lines.length ? JSON.stringify(lines.map((l) => ({ ...toPayload(l, lateJustification), hasReceipt: !!(l.file || l.keepReceipt) }))) : null;
   const current = check && check.key === checkKey ? check : null;
   useEffect(() => {
     if (!checkKey) return;
@@ -89,7 +93,7 @@ export function SettlementForm({ travelRequestId, onDone, requestId, initial }: 
     try {
       const fd = new FormData();
       fd.append("travelRequestId", String(travelRequestId));
-      fd.append("lines", JSON.stringify(lines.map(toPayload)));
+      fd.append("lines", JSON.stringify(lines.map((l) => toPayload(l, lateJustification))));
       lines.forEach((l, i) => l.file && fd.append(`receipt_${i}`, l.file));
       const { id } = requestId ? await put<{ id: number }>(`/requests/${requestId}/resubmit`, fd) : await post<{ id: number }>("/requests/settlement", fd);
       onDone(id);
@@ -119,6 +123,15 @@ export function SettlementForm({ travelRequestId, onDone, requestId, initial }: 
           </div>
         )}
       </div>
+
+      {isLate && (
+        <div className="space-y-2">
+          <Alert kind="warning">The settlement window closed on {fmtDate(trip.window.closes)}. It will be shown to your Line Manager and Finance as submitted late.</Alert>
+          <Field label="Why is this being submitted late? (required)">
+            <Textarea rows={2} required value={lateJustification} onChange={(e) => setLateJustification(e.target.value)} />
+          </Field>
+        </div>
+      )}
 
       {lines.map((l, i) => (
         <fieldset key={l.key} className="rounded-md p-3 ring-1 ring-slate-200">

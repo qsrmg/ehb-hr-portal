@@ -6,7 +6,7 @@ import { addDays, isWeekend, toDate, todayYmd, ymd } from "../src/lib/dates.js";
 import { PASSWORD, resetDatabase, startServer, useMemoryTransport } from "./helpers.js";
 
 type Fields = Record<string, string | number | boolean>;
-type SettleLine = { kind?: string; date: string; categoryId?: number; description: string; amount?: number; quantity?: number; noReceiptExplanation?: string; keepReceiptId?: number };
+type SettleLine = { kind?: string; date: string; categoryId?: number; description: string; amount?: number; quantity?: number; noReceiptExplanation?: string; lateJustification?: string; keepReceiptId?: number };
 
 const day = (n: number) => ymd(addDays(toDate(todayYmd()), n));
 
@@ -287,17 +287,28 @@ describe("travel", () => {
       dates = await tripDates(trip);
     });
 
-    test("only after return, within 15 days (a setting), by the traveller, once per trip", async () => {
+    test("only after return, within 10 days (a setting) unless justified, by the traveller, once per trip", async () => {
       const future = await approvedTrip("omar");
       assert.match((await settle("omar", future, [fare({ date: (await tripDates(future)).depart })], [0])).data.message, /after you return/);
 
       await tripInPast(trip, 16);
       dates = await tripDates(trip);
-      assert.match((await settle("omar", trip, [fare()], [0])).data.message, /within 15 days of return/);
+      assert.match((await settle("omar", trip, [fare()], [0])).data.message, /settlement window closed.*explain why it is being submitted late/);
       await setSetting("travel.settlementDays", "20");
       assert.equal((await settle("ali", trip, [fare()], [0])).status, 400, "not the traveller");
       const first = await ok(settle("omar", trip, [fare()], [0]));
       assert.match((await settle("omar", trip, [fare({ amount: 4600 })], [0])).data.message, new RegExp(`already has a settlement \\(#${first}\\)`));
+    });
+
+    test("a settlement past the window is accepted with a justification, flagged to the Line Manager and Finance", async () => {
+      await tripInPast(trip, 16);
+      dates = await tripDates(trip);
+      const res = await settle("omar", trip, [fare({ lateJustification: "Was on sick leave right after returning" })], [0]);
+      assert.equal(res.status, 201, res.data.message);
+      for (const who of ["zara", "bilal"]) { // Zara: Line Manager; Bilal: Finance HOD — both on the settlement chain
+        const d = await detail(who, res.data.id);
+        assert.match(d.expense.lines[0].lateJustification, /sick leave/);
+      }
     });
 
     test("chain is Line Manager → Finance", async () => {
@@ -406,6 +417,46 @@ describe("travel", () => {
       const advances = ((await api.call(token.nadia!, "GET", "/travel/trips?view=advances")).data as { requestId: number }[]).map((t) => t.requestId);
       assert.ok(advances.includes(advance));
       assert.equal((await api.call(token.omar!, "GET", "/travel/trips")).status, 403);
+    });
+  });
+
+  describe("an unsettled advance withholds a new one (Expense Claim and Reimbursement Policy §10)", () => {
+    // Ali, not Omar: Omar is reused across many earlier scenarios in this file, some of which deliberately
+    // leave a settlement pending at Finance forever (e.g. "a trip with a settlement can no longer be
+    // cancelled"), so Omar genuinely has other unsettled advances by this point — Ali does not.
+    const payAdvance = (requestId: number, reference: string) =>
+      api.call(token.nadia!, "POST", `/travel/${requestId}/advance-paid`, { paidOn: todayYmd(), method: "BANK_TRANSFER", reference });
+    // Fully settles a trip's advance (spend comfortably covers it) so it never leaks into a later test for Ali.
+    const resolveAdvance = async (trip: number) => {
+      await tripInPast(trip, 1, 3);
+      const d = await tripDates(trip);
+      const settlement = await ok(settle("ali", trip, [{ date: d.depart, categoryId: cat.transport!, description: "Careem rides", amount: 50000 }], [0]));
+      await act("hamza", settlement); // Ali's Line Manager
+      assert.equal((await act("bilal", settlement)).status, 200);
+    };
+
+    test("a new advance request is refused while an earlier advance has no settlement at all", async () => {
+      const trip = await approvedTrip("ali", { advanceRequested: 8000 });
+      assert.equal((await payAdvance(trip, "ADV-A")).status, 200);
+      const res = await requestTrip("ali", { advanceRequested: 2000 });
+      assert.equal(res.status, 400);
+      assert.match(res.data.message, new RegExp(`Trip #${trip}.*unsettled advance`));
+      await resolveAdvance(trip);
+    });
+
+    test("a trip with no advance requested is unaffected by an earlier unsettled advance", async () => {
+      const trip = await approvedTrip("ali", { advanceRequested: 8000 });
+      assert.equal((await payAdvance(trip, "ADV-B")).status, 200);
+      assert.equal((await requestTrip("ali", { advanceRequested: 0 })).status, 201);
+      await resolveAdvance(trip);
+    });
+
+    test("once the earlier advance is settled (spent covers it), a new advance is allowed again", async () => {
+      const trip = await approvedTrip("ali", { advanceRequested: 8000 });
+      assert.equal((await payAdvance(trip, "ADV-C")).status, 200);
+      assert.match((await requestTrip("ali", { advanceRequested: 1000 })).data.message, /unsettled advance/);
+      await resolveAdvance(trip);
+      assert.equal((await requestTrip("ali", { advanceRequested: 1000 })).status, 201);
     });
   });
 });

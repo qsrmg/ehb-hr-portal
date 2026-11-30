@@ -258,6 +258,7 @@ async function prepareExpense(user: AuthUser, body: unknown, files: Express.Mult
             claimId, order: i, date: toDate(l.date), categoryId: l.categoryId, description: l.description, amount: l.amount, receiptId,
             noReceiptExplanation: l.hasReceipt ? null : l.noReceiptExplanation || null,
             allowanceJustification: l.allowanceJustification || null,
+            lateJustification: l.lateJustification || null,
           },
         });
       }
@@ -478,6 +479,7 @@ async function prepareSettlement(user: AuthUser, body: unknown, files: Express.M
             claimId, order: i, kind: l.kind, date: toDate(l.date), categoryId: l.kind === "STANDARD" ? l.categoryId ?? null : null,
             description: l.description, amount: l.amount, quantity: l.quantity ?? null, rate: l.rate, receiptId,
             noReceiptExplanation: l.hasReceipt ? null : l.noReceiptExplanation || null,
+            lateJustification: l.lateJustification || null,
           },
         });
       }
@@ -963,6 +965,7 @@ requestsRouter.get("/:id", async (req, res) => {
             financeReason: l.financeReason,
             noReceiptExplanation: l.noReceiptExplanation,
             allowanceJustification: l.allowanceJustification,
+            lateJustification: l.lateJustification,
             receipt: l.receipt,
           })),
           paid: r.expenseClaim.paidAt

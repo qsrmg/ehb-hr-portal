@@ -24,19 +24,20 @@ type LineState = {
   keepReceipt: { id: number; fileName: string } | null;
   noReceiptExplanation: string;
   allowanceJustification: string;
+  lateJustification: string;
 };
 
 export type ExpenseInitial = {
   purpose: string;
   lines: {
     date: string; categoryId: number; description: string; amount: number;
-    noReceiptExplanation: string | null; allowanceJustification: string | null; receipt: { id: number; fileName: string } | null;
+    noReceiptExplanation: string | null; allowanceJustification: string | null; lateJustification: string | null; receipt: { id: number; fileName: string } | null;
   }[];
 };
 
 let nextKey = 1;
 const emptyLine = (): LineState => ({
-  key: nextKey++, date: todayYmd(), categoryId: "", description: "", amount: "", file: null, keepReceipt: null, noReceiptExplanation: "", allowanceJustification: "",
+  key: nextKey++, date: todayYmd(), categoryId: "", description: "", amount: "", file: null, keepReceipt: null, noReceiptExplanation: "", allowanceJustification: "", lateJustification: "",
 });
 
 const daysBefore = (ymd: string, days: number) => {
@@ -53,6 +54,7 @@ const toPayload = (l: LineState) => ({
   amount: Number(l.amount),
   noReceiptExplanation: l.file || l.keepReceipt ? "" : l.noReceiptExplanation,
   allowanceJustification: l.allowanceJustification,
+  lateJustification: l.lateJustification,
   ...(l.keepReceipt && !l.file ? { keepReceiptId: l.keepReceipt.id } : {}),
 });
 
@@ -64,6 +66,7 @@ export function ExpenseForm({ onDone, requestId, initial }: { onDone: (id: numbe
       ? initial.lines.map((l) => ({
           key: nextKey++, date: l.date, categoryId: String(l.categoryId), description: l.description, amount: String(l.amount), file: null,
           keepReceipt: l.receipt, noReceiptExplanation: l.noReceiptExplanation ?? "", allowanceJustification: l.allowanceJustification ?? "",
+          lateJustification: l.lateJustification ?? "",
         }))
       : [emptyLine()],
   );
@@ -122,6 +125,7 @@ export function ExpenseForm({ onDone, requestId, initial }: { onDone: (id: numbe
           const hasReceipt = !!(l.file || l.keepReceipt);
           const amount = Number(l.amount) || 0;
           const receiptOptional = rules ? amount > 0 && amount < rules.receiptOptionalBelow : false;
+          const isLate = !!(rules && l.date && l.date < daysBefore(todayYmd(), rules.maxAgeDays));
           return (
             <fieldset key={l.key} className="rounded-md p-3 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between">
@@ -132,7 +136,7 @@ export function ExpenseForm({ onDone, requestId, initial }: { onDone: (id: numbe
               </div>
               <div className="grid gap-3 sm:grid-cols-4">
                 <Field label="Date">
-                  <Input type="date" required value={l.date} max={todayYmd()} min={rules ? daysBefore(todayYmd(), rules.maxAgeDays) : undefined} onChange={(e) => update(l.key, { date: e.target.value })} />
+                  <Input type="date" required value={l.date} max={todayYmd()} onChange={(e) => update(l.key, { date: e.target.value })} />
                 </Field>
                 <Field label="Category">
                   <Select required value={l.categoryId} onChange={(e) => update(l.key, { categoryId: e.target.value })}>
@@ -153,6 +157,15 @@ export function ExpenseForm({ onDone, requestId, initial }: { onDone: (id: numbe
                   <Alert kind="warning">You already receive a {cat.name} allowance in your salary. Explain why this cost is not covered by it.</Alert>
                   <Field label="Justification (required)">
                     <Textarea rows={2} required value={l.allowanceJustification} onChange={(e) => update(l.key, { allowanceJustification: e.target.value })} />
+                  </Field>
+                </div>
+              )}
+
+              {isLate && rules && (
+                <div className="mt-3 space-y-2">
+                  <Alert kind="warning">This expense is more than {rules.maxAgeDays} days old. It will be shown to your Line Manager and Finance as submitted late.</Alert>
+                  <Field label="Why is this being claimed late? (required)">
+                    <Textarea rows={2} required value={l.lateJustification} onChange={(e) => update(l.key, { lateJustification: e.target.value })} />
                   </Field>
                 </div>
               )}

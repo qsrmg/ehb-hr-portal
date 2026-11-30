@@ -778,6 +778,9 @@ model ExpenseLine {
   financeReason          String?
   noReceiptExplanation   String?
   allowanceJustification String?
+  // Expense Claim and Reimbursement Policy §13: a line past the claim window needs this before it can be
+  // submitted at all; Line Manager and Finance (already in the chain) see it flagged distinctly.
+  lateJustification      String?
   receiptId              Int?
   receipt                RequestAttachment? @relation(fields: [receiptId], references: [id])
 

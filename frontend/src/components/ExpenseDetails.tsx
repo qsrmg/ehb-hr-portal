@@ -13,7 +13,7 @@ export type ExpenseDetail = {
     id: number; date: string; categoryId: number; category: string; accountingCode: string | null; allowanceWarning: boolean;
     kind?: "STANDARD" | "HOTEL" | "PER_DIEM" | "MILEAGE"; quantity?: number | null; rate?: number | null;
     description: string; amount: number; status: "CLAIMED" | "REDUCED" | "REJECTED"; approvedAmount: number; financeReason: string | null;
-    noReceiptExplanation: string | null; allowanceJustification: string | null; receipt: { id: number; fileName: string; size: number } | null;
+    noReceiptExplanation: string | null; allowanceJustification: string | null; lateJustification: string | null; receipt: { id: number; fileName: string; size: number } | null;
   }[];
   paid: { paidOn: string | null; method: "BANK_TRANSFER" | "WITH_SALARY" | null; reference: string | null; paidBy: string | null; paidAt: string } | null;
 };
@@ -143,6 +143,7 @@ export function ExpenseDetails({ requestId, expense, canAdjust, canMarkPaid, pay
                   )}
                   {l.allowanceJustification && <div className="mt-1 text-xs text-amber-800">Salary allowance — justification: {l.allowanceJustification}</div>}
                   {l.noReceiptExplanation && <div className="mt-1 text-xs text-slate-500">No receipt: {l.noReceiptExplanation}</div>}
+                  {l.lateJustification && <div className="mt-1 text-xs text-amber-800">Submitted late: {l.lateJustification}</div>}
                   {l.financeReason && <div className="mt-1 text-xs text-red-700">Finance: {l.financeReason}</div>}
                 </Td>
                 <Td className={`tabular-nums ${l.status !== "CLAIMED" ? "text-slate-500 line-through" : ""}`}>{fmtMoney(l.amount)}</Td>

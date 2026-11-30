@@ -49,11 +49,11 @@ Tick each line and write the agreed value. Every item can be changed later in th
 | ☐ | Pay slips available by (day of month) | 5 | |
 | ☐ | Expense: max per claim / max per month | — / — | |
 | ☐ | Expense: Management also approves above | — | |
-| ☐ | Expense: no receipt needed below / oldest claimable | PKR 500 / 30 days | |
+| ☐ | Expense: no receipt needed below / oldest claimable without a late-claim justification | PKR 500 / 10 days | |
 | ☐ | Expense categories, accounting codes, monthly limits | 8 categories, no codes | |
 | ☐ | Travel: Management also approves above / max advance | — / — | |
 | ☐ | Travel: daily allowance / mileage per km / hotel per night | — / — / — | |
-| ☐ | Travel: settlement due within (days after return) | 15 | |
+| ☐ | Travel: settlement due within (days after return) without a late-claim justification | 10 | |
 
 **Assets, exit and hiring**
 

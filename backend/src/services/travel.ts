@@ -70,6 +70,23 @@ export async function evaluateTravel(employeeId: number, input: TravelInput, exc
   if (rules.maxAdvance != null && input.advanceRequested > rules.maxAdvance) {
     errors.push(`The advance is above the limit of ${pkr(rules.maxAdvance)} per trip`);
   }
+  // Expense Claim and Reimbursement Policy §10: a new advance is withheld while an earlier one is unsettled.
+  // A trip with no advance requested is unaffected.
+  if (input.advanceRequested > 0) {
+    const candidates = await prisma.travelRequest.findMany({
+      where: {
+        request: { employeeId, status: "APPROVED", ...(excludeRequestId ? { id: { not: excludeRequestId } } : {}) },
+        advancePaidAt: { not: null },
+        advanceReturnedAmount: null,
+      },
+      include: {
+        request: { select: { id: true } },
+        settlement: { include: { request: { select: { status: true } }, lines: true } },
+      },
+    });
+    const unsettled = candidates.find((t) => outstandingAdvance(t) > 0);
+    if (unsettled) errors.push(`Trip #${unsettled.request.id} (${unsettled.origin} → ${unsettled.destination}) has an unsettled advance; settle it before requesting a new one`);
+  }
   if (isYmd(input.departDate) && isYmd(input.returnDate) && input.returnDate >= input.departDate) {
     const overlap = await prisma.travelRequest.findFirst({
       where: {
@@ -117,6 +134,7 @@ export const settlementLineSchema = z.object({
   /** Nights (hotel), days (daily allowance) or km (mileage). */
   quantity: z.coerce.number().positive().optional(),
   noReceiptExplanation: z.string().trim().max(500).optional().default(""),
+  lateJustification: z.string().trim().max(500).optional().default(""),
   keepReceiptId: z.coerce.number().int().optional(),
   hasReceipt: z.boolean().optional(),
 });
@@ -158,7 +176,9 @@ export async function evaluateSettlement(employeeId: number, trip: TripForSettle
   if (trip.request.employeeId !== employeeId) errors.push("Only the traveller can settle this trip");
   if (trip.request.status !== "APPROVED" || trip.cancelledAt) errors.push("Only an approved trip that was not cancelled can be settled");
   if (today < window.opens) errors.push(`You can submit the settlement after you return on ${window.opens}`);
-  if (today > window.closes) errors.push(`The settlement had to be submitted within ${rules.settlementDays} days of return (by ${window.closes})`);
+  // Expense Claim and Reimbursement Policy §13: past the window, every line needs a written justification
+  // (the window is submission-wide, not per line — there is no other date to check it against per line).
+  const late = today > window.closes;
   if (trip.settlement && trip.settlement.requestId !== excludeRequestId && !["CANCELLED", "REJECTED"].includes(trip.settlement.request.status)) {
     errors.push(`This trip already has a settlement (#${trip.settlement.requestId})`);
   }
@@ -168,6 +188,7 @@ export async function evaluateSettlement(employeeId: number, trip: TripForSettle
     let amount = l.amount;
     let rate: number | null = null;
     if (!isYmd(l.date) || l.date < depart || l.date > ret) errors.push(`${n}: the date must be during the trip (${depart} to ${ret})`);
+    if (late && !l.lateJustification) errors.push(`${n}: the settlement window closed on ${window.closes} (${rules.settlementDays} days after return); explain why it is being submitted late`);
     const needsReceipt = () => {
       if (l.hasReceipt) return;
       if (amount >= receiptOptionalBelow) errors.push(`${n}: attach a receipt (required for ${pkr(receiptOptionalBelow)} and above)`);
@@ -238,4 +259,16 @@ export function advanceDue(trip: TripMoney) {
   if (trip.cancelledAt) return advance;
   if (trip.settlement?.request.status === "APPROVED") return Math.max(0, round2(advance - approvedTotal(trip.settlement.lines)));
   return 0;
+}
+
+/**
+ * Whether an advance is still "unsettled" (Expense Claim and Reimbursement Policy §10): the full amount while
+ * there is no approved settlement and the trip was not cancelled (advanceDue alone reads as 0 — nothing is
+ * provably due yet — but the advance plainly has not been accounted for either), otherwise advanceDue itself
+ * (the cancelled-trip or approved-settlement shortfall). Zero once Finance records the return.
+ */
+export function outstandingAdvance(trip: TripMoney) {
+  if (!trip.advancePaidAt || trip.advanceReturnedAmount != null) return 0;
+  const settled = trip.settlement?.request.status === "APPROVED";
+  return settled || trip.cancelledAt ? advanceDue(trip) : Number(trip.advanceRequested);
 }

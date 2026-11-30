@@ -21,14 +21,14 @@ export const SETTING_DEFAULTS = {
   "expense.maxPerMonth": { value: "", label: "Maximum claimed per employee per month (PKR)", optional: true },
   "expense.managementApprovalAbove": { value: "", label: "Claims above this total also need Management/CEO approval (PKR)", optional: true },
   "expense.receiptOptionalBelow": { value: "500", label: "Lines below this amount may have a written explanation instead of a receipt (PKR)" },
-  "expense.maxAgeDays": { value: "30", label: "Expenses older than this many days cannot be claimed" },
+  "expense.maxAgeDays": { value: "10", label: "Expenses older than this many days need a late-claim justification (Expense Claim and Reimbursement Policy §7/§13: 10 calendar days)" },
   // Travel: HR or Finance can change these. Empty means "off" / "no limit".
   "travel.managementApprovalAbove": { value: "", label: "Trips with an estimated cost above this also need Management/CEO approval (PKR)", optional: true },
   "travel.maxAdvance": { value: "", label: "Maximum travel advance per trip (PKR)", optional: true },
   "travel.perDiemRate": { value: "", label: "Daily allowance per trip day (PKR)", optional: true, hint: "Empty: meals are claimed with receipts instead" },
   "travel.mileageRatePerKm": { value: "", label: "Own-car mileage rate per km (PKR)", optional: true, hint: "Empty: mileage cannot be claimed" },
   "travel.hotelLimitPerNight": { value: "", label: "Hotel limit per night (PKR)", optional: true },
-  "travel.settlementDays": { value: "15", label: "Days after return within which the trip settlement must be submitted" },
+  "travel.settlementDays": { value: "10", label: "Days after return within which the trip settlement must be submitted, or a late-claim justification is needed (Expense Claim and Reimbursement Policy §7/§13: 10 calendar days)" },
   // Resignation & exit clearance
   "exit.noticeDays": { value: "60", label: "Resignation notice period for confirmed employees (days) — Resignation & Exit Policy §3: two (2) months" },
   "exit.probationNoticeDays": { value: "7", label: "Resignation notice period during probation (days)" },

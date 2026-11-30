@@ -8,7 +8,7 @@ import { hasRole, type AuthUser } from "../middleware/auth.js";
 import { assetClearance } from "./assets.js";
 import { addWorkingDays } from "./attendance.js";
 import { balancesFor } from "./leave.js";
-import { advanceDue, approvedTotal } from "./travel.js";
+import { approvedTotal, outstandingAdvance } from "./travel.js";
 import { round2 } from "./expenses.js";
 import type { StepSpec } from "./approvals.js";
 import type { ClearanceArea, ExitChecklistItemStatus, ExitType, Role, Prisma } from "../generated/prisma/client.js";
@@ -304,9 +304,9 @@ export async function settlementDraft(caseId: number) {
     include: { request: { select: { id: true } }, settlement: { include: { request: { select: { status: true } }, lines: true } } },
   });
   for (const t of trips) {
-    const settled = t.settlement?.request.status === "APPROVED";
-    const due = settled || t.cancelledAt ? advanceDue(t) : Number(t.advanceRequested);
+    const due = outstandingAdvance(t);
     if (due <= 0) continue;
+    const settled = t.settlement?.request.status === "APPROVED";
     const state = t.cancelledAt ? "trip cancelled" : settled ? "unspent part" : "no approved settlement yet";
     items.push({ kind: "TRAVEL_ADVANCE", direction: "DEDUCT", description: `Trip #${t.request.id} ${t.origin} → ${t.destination} (${state})`, days: null, amount: due });
   }
