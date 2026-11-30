@@ -232,6 +232,19 @@ export default function RequestDetailPage() {
                   <div className="sm:col-span-2"><Info label="Reason" value={r.data.note} /></div>
                 </>
               )}
+              {r.type === "INTERNSHIP_EXTENSION" && (
+                <>
+                  <Info label="Employee" value={r.data.employeeName} />
+                  <Info label="New internship end date" value={fmtDate(r.data.newEndDate)} />
+                  <div className="sm:col-span-2"><Info label="Reason" value={r.data.reason} /></div>
+                </>
+              )}
+              {r.type === "INTERNSHIP_CONVERSION" && (
+                <>
+                  <Info label="Employee" value={r.data.employeeName} />
+                  <div className="sm:col-span-2"><Info label="Note for Management" value={r.data.note} /></div>
+                </>
+              )}
               {r.training && (
                 <>
                   <Info label="Programme" value={`${r.training.programmeTitle} (${TRAINING_TYPES[r.training.trainingType]})`} />

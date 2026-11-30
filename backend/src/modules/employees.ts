@@ -14,6 +14,7 @@ import { employeeDeactivated } from "./assets.js";
 import { addJoinerToOpenCycles } from "../services/performance.js";
 import { closeIfFilled, externalHireContext, hiredExternally, notifyApplicant } from "../services/hiring.js";
 import { addProbationNote, confirmEmployee, extendProbation, probationDueCount, probationHistory, probationStatus } from "../services/probation.js";
+import { internshipHistory } from "../services/hiring.js";
 import { createQualification, listQualifications, qualificationDocument, updateQualification } from "../services/qualifications.js";
 import type { Employee, Prisma } from "../generated/prisma/client.js";
 
@@ -43,6 +44,7 @@ function present(e: EmployeeWithRelations, viewer: AuthUser) {
   const hr = hasRole(viewer, "HR");
   const finance = hasRole(viewer, "FINANCE");
   const management = hasRole(viewer, "MANAGEMENT");
+  const manages = viewer.id === e.managerId;
   const out: Record<string, unknown> = {
     id: e.id,
     code: e.code,
@@ -65,6 +67,11 @@ function present(e: EmployeeWithRelations, viewer: AuthUser) {
       emergencyContactName: e.emergencyContactName, emergencyContactPhone: e.emergencyContactPhone,
       gender: e.gender, dateOfBirth: e.dateOfBirth ? ymd(e.dateOfBirth) : null, machineId: e.machineId,
     });
+  }
+  // Employment Eligibility Policy §7, slice 3: visible wherever probation status is today — self, this
+  // employee's own Line Manager, HR and Management; never Finance or Admin.
+  if (self || manages || hr || management) {
+    Object.assign(out, { employmentType: e.employmentType, internshipEndDate: e.internshipEndDate ? ymd(e.internshipEndDate) : null });
   }
   if (self || hr) Object.assign(out, { cnic: e.cnic, fatherName: e.fatherName, maritalStatus: e.maritalStatus, familyDetails: e.familyDetails });
   if (self || hr || finance) Object.assign(out, { bankName: e.bankName, bankAccount: e.bankAccount });
@@ -117,7 +124,9 @@ employeesRouter.get("/", async (req, res) => {
 employeesRouter.get("/me", async (req, res) => {
   const user = currentUser(req);
   const e = await prisma.employee.findUniqueOrThrow({ where: { id: user.id }, include: withRelations });
-  res.json(present(e, user));
+  // Employment Eligibility Policy §7, slice 3: unlike probation's history, an intern's own decision history
+  // is visible to themselves, so /me always includes it.
+  res.json({ ...present(e, user), internshipHistory: await internshipHistory(user.id) });
 });
 
 const contactSchema = z.object({
@@ -157,9 +166,12 @@ employeesRouter.get("/:id", async (req, res) => {
   // The Line Manager's notes and HR's confirm/extend history: HR, Management and this employee's own
   // Line Manager only — never the employee themselves.
   const canSeeProbationHistory = e.managerId === user.id || hasRole(user, "HR", "MANAGEMENT");
+  // Employment Eligibility Policy §7, slice 3: self, this employee's own Line Manager, HR and Management.
+  const canSeeInternshipHistory = e.id === user.id || e.managerId === user.id || hasRole(user, "HR", "MANAGEMENT");
   res.json({
     ...present(e, user),
     ...(canSeeProbationHistory ? { probationHistory: await probationHistory(id) } : {}),
+    ...(canSeeInternshipHistory ? { internshipHistory: await internshipHistory(id) } : {}),
   });
 });
 
@@ -201,15 +213,20 @@ const hrEmployeeSchema = z.object({
   applicationId: z.number().int().optional(),
   basicSalary: optionalMoney,
   grossSalary: optionalMoney,
+  // Employment Eligibility Policy §7, slice 3: HR's way to mark an existing employee an intern (with an end
+  // date) by hand, since nothing recorded this before this slice.
+  employmentType: z.enum(["PERMANENT", "CONTRACT", "INTERN"]).optional(),
+  internshipEndDate: optionalDate,
 });
 
 function toDbFields(input: z.infer<typeof hrEmployeeSchema>) {
-  const { dateOfBirth, joiningDate, probationEndDate, roleSince, roles, applicationId: _application, ...rest } = input;
+  const { dateOfBirth, joiningDate, probationEndDate, roleSince, internshipEndDate, roles, applicationId: _application, ...rest } = input;
   const data: Record<string, unknown> = { ...rest };
   if (dateOfBirth !== undefined) data.dateOfBirth = dateOfBirth ? toDate(dateOfBirth) : null;
   if (joiningDate !== undefined) data.joiningDate = toDate(joiningDate);
   if (probationEndDate !== undefined) data.probationEndDate = probationEndDate ? toDate(probationEndDate) : null;
   if (roleSince !== undefined) data.roleSince = roleSince ? toDate(roleSince) : null;
+  if (internshipEndDate !== undefined) data.internshipEndDate = internshipEndDate ? toDate(internshipEndDate) : null;
   if (roles !== undefined) data.roles = [...new Set<string>(["EMPLOYEE", ...roles])];
   return data;
 }
@@ -232,7 +249,7 @@ employeesRouter.post("/", requireRole("HR"), async (req, res) => {
   const input = parseHrBody(req.body);
   if (!input.email || !input.fullName || !input.joiningDate) throw new HttpError(400, "Email, full name and joining date are required");
   if (input.managerId) await assertEmployee(input.managerId);
-  if (input.applicationId) await externalHireContext(input.applicationId);
+  const hireContext = input.applicationId ? await externalHireContext(input.applicationId) : null;
   const code = await nextEmployeeCode(Number(input.joiningDate.slice(0, 4)));
   const created = await prisma.employee
     .create({
@@ -241,13 +258,15 @@ employeesRouter.post("/", requireRole("HR"), async (req, res) => {
         code,
         passwordHash: await bcrypt.hash(env.DEFAULT_PASSWORD, 10),
         mustChangePassword: true,
+        // Employment Eligibility Policy §7, slice 3: carried from the requisition at hire, same as external.
+        ...(hireContext ? { employmentType: hireContext.requisition.employmentType } : {}),
       },
       include: withRelations,
     })
     .catch(uniqueError);
   await audit(user.id, "CREATE", "Employee", created.id, { code, ...(input.applicationId ? { applicationId: input.applicationId } : {}) });
-  if (input.applicationId) {
-    const app = await externalHireContext(input.applicationId);
+  if (input.applicationId && hireContext) {
+    const app = hireContext;
     await prisma.$transaction((tx) => hiredExternally(tx, input.applicationId!, created.id, user.id));
     await notifyApplicant(app, app.requisition.title, "HIRED");
     await closeIfFilled(app.requisitionId, user.id);

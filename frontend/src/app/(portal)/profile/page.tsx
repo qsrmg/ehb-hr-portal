@@ -6,6 +6,7 @@ import type { Profile } from "@/lib/types";
 import { patch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/auth";
 import { QualificationCard } from "@/components/QualificationCard";
+import { InternshipCard } from "@/components/InternshipCard";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
@@ -91,6 +92,8 @@ export default function ProfilePage() {
       <Card title="Contact details">
         <ContactForm profile={data} onSaved={setData} />
       </Card>
+
+      <InternshipCard emp={data} canAct={false} />
 
       <QualificationCard employeeId={data.id} canAct={false} />
 

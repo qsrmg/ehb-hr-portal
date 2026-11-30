@@ -11,7 +11,8 @@ import { currentUser, hasRole, requireAuth, requireRole, type AuthUser } from ".
 import { createSteps, notifyCurrentApprovers, resolveSteps, notifySubmitted, type StepSpec } from "../services/approvals.js";
 import {
   ACTIVE_STAGES, canSeeSalary, closeIfFilled, declineRemaining, departmentsFor, eligibilityProblems, externalOpen, headcountFor, hiredCount,
-  hiringRules, internalOpen, moveInternally, notifyApplicant, requisitionChain, ROUTE_LABELS, routeFor, SHORTLIST_STAGES, STAGE_LABELS, STATUS_LABELS,
+  hiringRules, internalOpen, internshipConversionProblem, moveInternally, notifyApplicant, requisitionChain, ROUTE_LABELS, routeFor,
+  SHORTLIST_STAGES, STAGE_LABELS, STATUS_LABELS,
 } from "../services/hiring.js";
 import type { ApplicationStage, Prisma } from "../generated/prisma/client.js";
 
@@ -476,6 +477,87 @@ hiringRouter.post("/qualification-exceptions", requireRole("HR"), async (req, re
   });
   await notifyCurrentApprovers(request.id);
   await audit(user.id, "CREATE", "QualificationExceptionRequest", request.id, { employeeId: input.employeeId, requisitionId: r.id });
+  res.status(201).json({ id: request.id });
+});
+
+// ---------------------------------------------------------------------------
+// Employment Eligibility Policy §7-9, slice 3: HR raises an internship extension or a conversion to permanent
+// employment for a named intern; a single Management step decides it. Performance, KPIs, attendance and
+// position availability are not software gates (§8) — HR writes them in the note, Management judges from it,
+// the same as a qualification exception's reason. Conversion alone is blocked server-side first if the
+// intern's position needs a qualification they do not (yet) hold, per §8's mandatory degree-completion rule.
+// ---------------------------------------------------------------------------
+
+async function internSubject(employeeId: number) {
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, fullName: true, status: true, employmentType: true, managerId: true } });
+  if (!employee) throw new HttpError(404, "Employee not found");
+  if (employee.status !== "ACTIVE") throw new HttpError(400, "Only an active employee can have their internship extended or converted");
+  if (employee.employmentType !== "INTERN") throw new HttpError(400, `${employee.fullName} is not currently recorded as an intern`);
+  return employee;
+}
+
+/** Refuses a second concurrent request of the same kind for this employee; an earlier request that was
+ *  rejected or already approved (no longer PENDING) never blocks a new one. */
+async function assertNoPendingInternshipRequest(type: "INTERNSHIP_EXTENSION" | "INTERNSHIP_CONVERSION", employeeId: number) {
+  const pending = await prisma.request.findMany({ where: { type, status: "PENDING" }, select: { data: true } });
+  if (pending.some((r) => (r.data as { employeeId?: number }).employeeId === employeeId)) {
+    const kind = type === "INTERNSHIP_EXTENSION" ? "extension" : "conversion";
+    throw new HttpError(409, `An internship ${kind} request is already pending for this employee`);
+  }
+}
+
+const internshipExtendSchema = z.object({ newEndDate: ymdString, reason: text("Give the reason for extending the internship", 5) });
+
+hiringRouter.post("/internship/:employeeId/extend", requireRole("HR"), async (req, res) => {
+  const user = currentUser(req);
+  const input = parse(internshipExtendSchema, req.body);
+  const employee = await internSubject(Number(req.params.employeeId));
+  if (input.newEndDate <= todayYmd()) throw new HttpError(400, "The new internship end date must be in the future");
+  await assertNoPendingInternshipRequest("INTERNSHIP_EXTENSION", employee.id);
+
+  const chain: StepSpec[] = [{ label: "Management", approver: "MANAGEMENT" }];
+  const request = await prisma.$transaction(async (tx) => {
+    const created = await tx.request.create({
+      data: {
+        type: "INTERNSHIP_EXTENSION", employeeId: user.id,
+        title: `Internship extension · ${employee.fullName}`,
+        data: { employeeId: employee.id, employeeName: employee.fullName, managerId: employee.managerId, newEndDate: input.newEndDate, reason: input.reason },
+      },
+    });
+    await createSteps(tx, created.id, await resolveSteps(tx, user.id, chain));
+    await tx.requestAction.create({ data: { requestId: created.id, actorId: user.id, action: "SUBMITTED" } });
+    return created;
+  });
+  await notifyCurrentApprovers(request.id);
+  await audit(user.id, "CREATE", "InternshipExtensionRequest", request.id, { employeeId: employee.id, newEndDate: input.newEndDate });
+  res.status(201).json({ id: request.id });
+});
+
+const internshipConvertSchema = z.object({ note: text("Explain the decision Management is being asked to make", 5) });
+
+hiringRouter.post("/internship/:employeeId/convert", requireRole("HR"), async (req, res) => {
+  const user = currentUser(req);
+  const input = parse(internshipConvertSchema, req.body);
+  const employee = await internSubject(Number(req.params.employeeId));
+  const problem = await internshipConversionProblem(employee.id);
+  if (problem) throw new HttpError(400, problem);
+  await assertNoPendingInternshipRequest("INTERNSHIP_CONVERSION", employee.id);
+
+  const chain: StepSpec[] = [{ label: "Management", approver: "MANAGEMENT" }];
+  const request = await prisma.$transaction(async (tx) => {
+    const created = await tx.request.create({
+      data: {
+        type: "INTERNSHIP_CONVERSION", employeeId: user.id,
+        title: `Conversion to permanent · ${employee.fullName}`,
+        data: { employeeId: employee.id, employeeName: employee.fullName, managerId: employee.managerId, note: input.note },
+      },
+    });
+    await createSteps(tx, created.id, await resolveSteps(tx, user.id, chain));
+    await tx.requestAction.create({ data: { requestId: created.id, actorId: user.id, action: "SUBMITTED" } });
+    return created;
+  });
+  await notifyCurrentApprovers(request.id);
+  await audit(user.id, "CREATE", "InternshipConversionRequest", request.id, { employeeId: employee.id });
   res.status(201).json({ id: request.id });
 });
 

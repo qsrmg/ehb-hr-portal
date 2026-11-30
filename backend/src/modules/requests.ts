@@ -30,7 +30,10 @@ import {
 } from "../services/exits.js";
 import type { OnStepApproved } from "../services/approvals.js";
 import { performanceActed, performanceApproved } from "../services/performance.js";
-import { BUDGET_STEP_LABELS, canSeeSalary, manpowerActed, manpowerApproved, manpowerStepApproved, qualificationExceptionApproved } from "../services/hiring.js";
+import {
+  BUDGET_STEP_LABELS, canSeeSalary, internshipConversionApproved, internshipExtensionApproved, manpowerActed, manpowerApproved,
+  manpowerStepApproved, qualificationExceptionApproved,
+} from "../services/hiring.js";
 
 /** Goals and results are prepared on the scorecard, not as a form the employee fills in. */
 const PERFORMANCE_TYPES = new Set<RequestType>(["PERFORMANCE_GOALS", "PERFORMANCE_REVIEW"]);
@@ -517,6 +520,8 @@ const onApproved: OnApproved = async (tx, requestId, finalApproverId) => {
   if (PERFORMANCE_TYPES.has(request.type)) await performanceApproved(tx, requestId);
   if (request.type === "MANPOWER") await manpowerApproved(tx, requestId);
   if (request.type === "QUALIFICATION_EXCEPTION") await qualificationExceptionApproved(tx, requestId, finalApproverId);
+  if (request.type === "INTERNSHIP_EXTENSION") await internshipExtensionApproved(tx, requestId, finalApproverId);
+  if (request.type === "INTERNSHIP_CONVERSION") await internshipConversionApproved(tx, requestId, finalApproverId);
   // LETTER: the PDF is generated on download from the approved request.
   // EXPENSE: Finance marks the claim as paid afterwards.
 };
@@ -612,11 +617,12 @@ for (const action of ["approve", "reject", "return"] as const) {
     const user = currentUser(req);
     const kind = await prisma.request.findUnique({ where: { id }, select: { type: true, data: true } });
     if (action === "reject" && kind && PERFORMANCE_TYPES.has(kind.type)) throw new HttpError(400, "Performance goals and reviews cannot be rejected; return them for changes instead");
-    // Employment Eligibility Policy §12: Request.employeeId is the HR user who raised the exception, not the
+    // Employment Eligibility Policy §12/§9: Request.employeeId is the HR user who raised the request, not the
     // employee it is about, so the generic self-approval check (which compares against Request.employeeId)
-    // does not stop that employee approving or rejecting their own exception if they also hold MANAGEMENT.
-    // Narrow to this one type only; every other type keeps the generic engine's behaviour unchanged.
-    if (kind?.type === "QUALIFICATION_EXCEPTION" && (action === "approve" || action === "reject")) {
+    // does not stop that employee approving or rejecting their own exception, extension or conversion if they
+    // also hold MANAGEMENT. Narrow to these types only; every other type keeps the generic engine's behaviour.
+    const SELF_DECISION_GUARDED: RequestType[] = ["QUALIFICATION_EXCEPTION", "INTERNSHIP_EXTENSION", "INTERNSHIP_CONVERSION"];
+    if (kind && SELF_DECISION_GUARDED.includes(kind.type) && (action === "approve" || action === "reject")) {
       const subjectId = (kind.data as { employeeId?: number }).employeeId;
       if (subjectId === user.id) throw new HttpError(403, "This request is not waiting for your approval");
     }
@@ -781,6 +787,13 @@ async function loadForUser(id: number, user: AuthUser): Promise<Detail> {
     // manager access under the generic rule below.
     : r.type === "QUALIFICATION_EXCEPTION"
     ? hasRole(user, "HR", "MANAGEMENT") || (r.data as { employeeId?: number }).employeeId === user.id
+    // Employment Eligibility Policy §7, slice 3: visible wherever probation status is today — the subject
+    // employee themselves, their Line Manager, HR and Management — not the HR raiser's own manager, which the
+    // generic rule below would otherwise grant.
+    : r.type === "INTERNSHIP_EXTENSION" || r.type === "INTERNSHIP_CONVERSION"
+    ? hasRole(user, "HR", "MANAGEMENT") ||
+      (r.data as { employeeId?: number; managerId?: number | null }).employeeId === user.id ||
+      (r.data as { employeeId?: number; managerId?: number | null }).managerId === user.id
     : r.employeeId === user.id ||
       hasRole(user, "HR", "MANAGEMENT") ||
       r.employee.managerId === user.id ||

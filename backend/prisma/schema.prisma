@@ -71,6 +71,13 @@ model Employee {
   confirmedAt         DateTime?
   // So the Line Manager (or HR, with no manager) is told once per due cycle, not on every run of the daily job
   probationNotifiedAt DateTime?
+  // Employment Eligibility Policy §7-9, slice 3: PERMANENT for everyone unless set otherwise. Carried from the
+  // hiring Requisition's own employmentType at hire (external Add employee and an internal move); HR can also
+  // mark an existing employee an intern by hand, because nothing recorded this before this slice.
+  employmentType      EmploymentType @default(PERMANENT)
+  // The internship ends on this date (empty = not applicable), same pattern as probationEndDate. Cleared on
+  // conversion to permanent; updated by an approved internship extension.
+  internshipEndDate   DateTime?      @db.Date
   // Hiring: the grade replacements keep by default, and since when the employee is in their current role
   grade               String?
   roleSince           DateTime? @db.Date // empty = joining date; set again by an internal move
@@ -183,6 +190,8 @@ model Employee {
   qualificationsEntered          EmployeeQualification[]         @relation("QualificationCreatedBy")
   qualificationExceptions        QualificationException[]        @relation("QualificationExceptionEmployee")
   qualificationExceptionsGranted QualificationException[]        @relation("QualificationExceptionGrantedBy")
+  internshipDecisions            InternshipDecision[]             @relation("InternshipDecisionEmployee")
+  internshipDecisionsMade        InternshipDecision[]             @relation("InternshipDecisionBy")
 }
 
 /**
@@ -386,6 +395,8 @@ enum RequestType {
   TRAINING
   RELIGIOUS_ACCOMMODATION
   QUALIFICATION_EXCEPTION
+  INTERNSHIP_EXTENSION
+  INTERNSHIP_CONVERSION
 }
 
 enum RequestStatus {
@@ -433,6 +444,7 @@ model Request {
   requisition             Requisition?
   trainingRequest         TrainingRequest?
   qualificationException  QualificationException?
+  internshipDecision      InternshipDecision?
 
   @@index([employeeId, status])
 }
@@ -1710,6 +1722,27 @@ model QualificationException {
   note          String
 
   @@unique([employeeId, requisitionId])
+}
+
+/**
+ * Employment Eligibility Policy §7-9, slice 3: Management's decision (via the single-step
+ * INTERNSHIP_EXTENSION or INTERNSHIP_CONVERSION request, both raised by HR) on a named intern. History for
+ * both kinds, the same role ProbationDecision plays for confirm/extend — but reached through the approval
+ * engine rather than a direct HR action, hence the link to the request that carried it.
+ */
+model InternshipDecision {
+  id                        Int      @id @default(autoincrement())
+  employeeId                Int
+  employee                  Employee @relation("InternshipDecisionEmployee", fields: [employeeId], references: [id])
+  kind                      String // EXTENDED or CONVERTED
+  previousInternshipEndDate DateTime? @db.Date
+  newInternshipEndDate      DateTime? @db.Date // set for EXTENDED, empty for CONVERTED (no longer applicable)
+  reason                    String? // required for EXTENDED; CONVERTED's note stays on the request itself
+  requestId                 Int      @unique
+  request                   Request  @relation(fields: [requestId], references: [id])
+  decidedById               Int
+  decidedBy                 Employee @relation("InternshipDecisionBy", fields: [decidedById], references: [id])
+  createdAt                 DateTime @default(now())
 }
 
 // ---------------------------------------------------------------------------

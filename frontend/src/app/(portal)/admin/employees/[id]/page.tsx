@@ -10,6 +10,7 @@ import { useApi } from "@/lib/useApi";
 import type { Profile } from "@/lib/types";
 import { AssetClearanceCard } from "@/components/AssetPanels";
 import { ProbationCard } from "@/components/ProbationCard";
+import { InternshipCard } from "@/components/InternshipCard";
 import { QualificationCard } from "@/components/QualificationCard";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
@@ -32,6 +33,7 @@ function initialForm(emp: Profile) {
     ...f,
     address: emp.address ?? "", familyDetails: emp.familyDetails ?? "", gender: emp.gender ?? "", dateOfBirth: emp.dateOfBirth ?? "",
     joiningDate: emp.joiningDate, probationEndDate: emp.probationEndDate ?? "", roleSince: emp.roleSince ?? "", grade: emp.grade ?? "", departmentId: emp.department ? String(emp.department.id) : "", managerId: emp.manager ? String(emp.manager.id) : "", status: emp.status,
+    employmentType: emp.employmentType ?? "PERMANENT", internshipEndDate: emp.internshipEndDate ?? "",
   } as Record<string, string>;
 }
 
@@ -57,6 +59,7 @@ function EmployeeForm({ emp, onSaved, onMessage }: { emp: Profile; onSaved: (p: 
         grade: form.grade || null,
         departmentId: form.departmentId ? Number(form.departmentId) : null,
         managerId: form.managerId ? Number(form.managerId) : null,
+        internshipEndDate: form.internshipEndDate || null,
         roles,
       };
       const saved = await patch<Profile & { leaveRecalculated: { updated: number; keptManual: number } | null }>(`/employees/${emp.id}`, body);
@@ -93,6 +96,14 @@ function EmployeeForm({ emp, onSaved, onMessage }: { emp: Profile; onSaved: (p: 
           <Field label="Grade" hint="Replacements keep this grade unless Finance approves a change"><Input value={form.grade} onChange={set("grade")} /></Field>
           <Field label="In current role since" hint="Empty = joining date. Internal jobs need a minimum time in role."><Input type="date" value={form.roleSince} onChange={set("roleSince")} /></Field>
           <Field label="On probation until" hint="Empty = confirmed. The probation notice period applies until this date."><Input type="date" value={form.probationEndDate} onChange={set("probationEndDate")} /></Field>
+          <Field label="Employment type">
+            <Select value={form.employmentType} onChange={set("employmentType")}>
+              <option value="PERMANENT">Permanent</option>
+              <option value="CONTRACT">Contract</option>
+              <option value="INTERN">Intern</option>
+            </Select>
+          </Field>
+          <Field label="Internship end date" hint="Only used while employment type is Intern"><Input type="date" value={form.internshipEndDate} onChange={set("internshipEndDate")} /></Field>
           <Field label="Status">
             <Select value={form.status} onChange={set("status")}>
               <option value="ACTIVE">Active</option>
@@ -187,6 +198,8 @@ export default function EmployeeDetailPage() {
       )}
 
       <ProbationCard emp={emp} canAct={isHr} onChanged={reload} />
+
+      <InternshipCard emp={emp} canAct={isHr} onChanged={reload} />
 
       <QualificationCard employeeId={emp.id} canAct={isHr} />
 

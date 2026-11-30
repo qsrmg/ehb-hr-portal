@@ -132,6 +132,29 @@ const monthsBefore = (ymdStr: string, months: number) => {
 };
 
 /**
+ * Employment Eligibility Policy §3/§10: does this employee hold a verified qualification acceptable for this
+ * posting's stated minimum, or does a granted QualificationException cover this one (employee, posting) pair?
+ * Shared by the slice 2 internal-application gate (qualificationProblem, behind a setting) and the slice 3
+ * mandatory internship-conversion check (internshipConversionProblem, never gated) — the matching rule, the
+ * higherDegreeSatisfiesBachelors setting and the exception lookup are the same either way.
+ */
+async function meetsQualification(
+  employeeId: number,
+  requisitionId: number,
+  minimumQualification: "BACHELORS" | "PROFESSIONAL_CERTIFICATION",
+  settings: Record<string, string>,
+): Promise<boolean> {
+  const excepted = await prisma.qualificationException.findUnique({ where: { employeeId_requisitionId: { employeeId, requisitionId } } });
+  if (excepted) return true;
+  const acceptableTypes: ("BACHELORS" | "HIGHER_DEGREE" | "PROFESSIONAL_CERTIFICATION")[] =
+    minimumQualification === "BACHELORS"
+      ? settings["hiring.higherDegreeSatisfiesBachelors"] === "1" ? ["BACHELORS", "HIGHER_DEGREE"] : ["BACHELORS"]
+      : ["PROFESSIONAL_CERTIFICATION"];
+  const met = await prisma.employeeQualification.findFirst({ where: { employeeId, type: { in: acceptableTypes }, completed: true, verifiedAt: { not: null } } });
+  return !!met;
+}
+
+/**
  * Employment Eligibility Policy §10/§12, slice 2: whether this employee meets a specific posting's stated
  * minimum qualification. Off entirely unless `hiring.qualificationCheckEnabled` is on; NONE and OTHER are
  * never auto-blocked (OTHER stays a manual HR judgement — the requirement text is shown on the job, not
@@ -143,17 +166,32 @@ async function qualificationProblem(employeeId: number, requisitionId: number, s
   if (settings["hiring.qualificationCheckEnabled"] !== "1") return null;
   const r = await prisma.requisition.findUnique({ where: { id: requisitionId }, select: { minimumQualification: true } });
   if (!r || r.minimumQualification === "NONE" || r.minimumQualification === "OTHER") return null;
-  const excepted = await prisma.qualificationException.findUnique({ where: { employeeId_requisitionId: { employeeId, requisitionId } } });
-  if (excepted) return null;
-  const acceptableTypes: ("BACHELORS" | "HIGHER_DEGREE" | "PROFESSIONAL_CERTIFICATION")[] =
-    r.minimumQualification === "BACHELORS"
-      ? settings["hiring.higherDegreeSatisfiesBachelors"] === "1" ? ["BACHELORS", "HIGHER_DEGREE"] : ["BACHELORS"]
-      : ["PROFESSIONAL_CERTIFICATION"];
-  const met = await prisma.employeeQualification.findFirst({ where: { employeeId, type: { in: acceptableTypes }, completed: true, verifiedAt: { not: null } } });
-  if (met) return null;
+  if (await meetsQualification(employeeId, requisitionId, r.minimumQualification, settings)) return null;
   return r.minimumQualification === "BACHELORS"
     ? "This role requires a verified Bachelor's degree, which is not on your record"
     : "This role requires a verified professional certification, which is not on your record";
+}
+
+/**
+ * Employment Eligibility Policy §8, slice 3: "the intern must have successfully completed the required degree
+ * before EHB may issue an offer for permanent employment" — mandatory, and unlike qualificationProblem never
+ * gated behind hiring.qualificationCheckEnabled (§8 states it outright, not as an optional check). "The
+ * employee's position" is resolved from the requisition they were most recently hired through (external Add
+ * employee or an internal move, both of which link a JobApplication to the employee); an intern with no such
+ * link (e.g. marked an intern by hand for an older record) has no known minimum qualification to check, so
+ * nothing is blocked here — HR and Management judge that case from the note alone, same as position
+ * availability and performance.
+ */
+export async function internshipConversionProblem(employeeId: number): Promise<string | null> {
+  const hire = await prisma.jobApplication.findFirst({ where: { hiredEmployeeId: employeeId }, orderBy: { updatedAt: "desc" }, select: { requisitionId: true } });
+  if (!hire) return null;
+  const r = await prisma.requisition.findUnique({ where: { id: hire.requisitionId }, select: { minimumQualification: true } });
+  if (!r || r.minimumQualification === "NONE" || r.minimumQualification === "OTHER") return null;
+  const settings = await getSettings();
+  if (await meetsQualification(employeeId, hire.requisitionId, r.minimumQualification, settings)) return null;
+  return r.minimumQualification === "BACHELORS"
+    ? "The intern must have successfully completed the required degree, verified by HR, before being offered permanent employment"
+    : "The intern must hold a verified professional certification before being offered permanent employment";
 }
 
 /** Why an employee may not apply for internal jobs right now (empty = eligible). Pass `requisitionId` to also
@@ -267,7 +305,7 @@ export async function moveInternally(applicationId: number, effectiveDate: strin
   const draft = await prisma.$transaction(async (tx) => {
     await tx.employee.update({
       where: { id: emp.id },
-      data: { departmentId: r.departmentId, managerId: r.reportsToId, designation: r.title, grade: r.grade ?? emp.grade, roleSince: toDate(effectiveDate) },
+      data: { departmentId: r.departmentId, managerId: r.reportsToId, designation: r.title, grade: r.grade ?? emp.grade, roleSince: toDate(effectiveDate), employmentType: r.employmentType },
     });
     await tx.jobApplication.update({ where: { id: app.id }, data: { stage: "HIRED", hiredEmployeeId: emp.id } });
     await tx.applicationEvent.create({ data: { applicationId: app.id, stage: "HIRED", note: `Internal move effective ${effectiveDate}`, byId: actor.id } });
@@ -348,6 +386,67 @@ export async function qualificationExceptionApproved(tx: Tx, requestId: number, 
   });
   await audit(approverId, "GRANT", "QualificationException", created.id, { employeeId: data.employeeId, requisitionId: data.requisitionId });
   await notify([data.employeeId], `You can now apply: ${data.jobTitle}`, `Your application for ${data.jobTitle} can now proceed.`, "/hiring");
+}
+
+/**
+ * Employment Eligibility Policy §9, slice 3: Management's final approval of an HR-raised internship extension
+ * — a new end date and reason, recorded as history; it creates no entitlement to anything further (§9).
+ */
+export async function internshipExtensionApproved(tx: Tx, requestId: number, approverId: number) {
+  const request = await tx.request.findUniqueOrThrow({ where: { id: requestId } });
+  const data = request.data as { employeeId: number; employeeName: string; managerId: number | null; newEndDate: string; reason: string };
+  const before = await tx.employee.findUniqueOrThrow({ where: { id: data.employeeId }, select: { internshipEndDate: true } });
+  await tx.employee.update({ where: { id: data.employeeId }, data: { internshipEndDate: toDate(data.newEndDate) } });
+  await tx.internshipDecision.create({
+    data: {
+      employeeId: data.employeeId, kind: "EXTENDED", previousInternshipEndDate: before.internshipEndDate,
+      newInternshipEndDate: toDate(data.newEndDate), reason: data.reason, requestId, decidedById: approverId,
+    },
+  });
+  await audit(approverId, "EXTEND_INTERNSHIP", "Employee", data.employeeId, {
+    internshipEndDate: { from: before.internshipEndDate ? ymd(before.internshipEndDate) : null, to: data.newEndDate },
+  } as Prisma.InputJsonValue);
+  const title = "Internship extended";
+  const body = `${data.employeeName}'s internship has been extended to ${data.newEndDate}.`;
+  await notify([data.employeeId], title, body, "/profile");
+  if (data.managerId) await notify([data.managerId], title, body, "/team");
+}
+
+/**
+ * Employment Eligibility Policy §8, slice 3: Management's final approval of an HR-raised conversion to
+ * permanent employment. The internship end date no longer applies once converted (the same "empty = not
+ * applicable" pattern probation's confirmation uses for probationEndDate).
+ */
+export async function internshipConversionApproved(tx: Tx, requestId: number, approverId: number) {
+  const request = await tx.request.findUniqueOrThrow({ where: { id: requestId } });
+  const data = request.data as { employeeId: number; employeeName: string; managerId: number | null };
+  const before = await tx.employee.findUniqueOrThrow({ where: { id: data.employeeId }, select: { employmentType: true, internshipEndDate: true } });
+  await tx.employee.update({ where: { id: data.employeeId }, data: { employmentType: "PERMANENT", internshipEndDate: null } });
+  await tx.internshipDecision.create({
+    data: { employeeId: data.employeeId, kind: "CONVERTED", previousInternshipEndDate: before.internshipEndDate, requestId, decidedById: approverId },
+  });
+  await audit(approverId, "CONVERT_TO_PERMANENT", "Employee", data.employeeId, {
+    employmentType: { from: before.employmentType, to: "PERMANENT" },
+  } as Prisma.InputJsonValue);
+  const title = "Converted to permanent employment";
+  const body = `${data.employeeName} has been converted to permanent employment.`;
+  await notify([data.employeeId], title, body, "/profile");
+  if (data.managerId) await notify([data.managerId], title, body, "/team");
+}
+
+/** HR's (and, unlike probation history, the employee's own) view of an intern's decision history. */
+export async function internshipHistory(employeeId: number) {
+  const rows = await prisma.internshipDecision.findMany({
+    where: { employeeId },
+    include: { decidedBy: { select: { fullName: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map((d) => ({
+    id: d.id, kind: d.kind,
+    previousInternshipEndDate: d.previousInternshipEndDate ? ymd(d.previousInternshipEndDate) : null,
+    newInternshipEndDate: d.newInternshipEndDate ? ymd(d.newInternshipEndDate) : null,
+    reason: d.reason, decidedBy: d.decidedBy.fullName, at: d.createdAt,
+  }));
 }
 
 /** After an action on a requisition's approval request: returned → back to a draft; rejected or withdrawn → cancelled. */

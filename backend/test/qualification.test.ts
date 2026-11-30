@@ -29,7 +29,7 @@ describe("Qualification records", () => {
     for (const [k, v] of Object.entries(fields)) fd.append(k, v);
     if (withFile) fd.append("file", new Blob(["%PDF-1.4 degree certificate"], { type: "application/pdf" }), "degree.pdf");
     const res = await fetch(`${api.base}/employees/${employeeId}/qualifications`, { method: "POST", headers: { Authorization: `Bearer ${token[who]}` }, body: fd });
-    return { status: res.status, data: (await res.json()) as { id: number; message?: string } };
+    return { status: res.status, data: (await res.json()) as { id: number; message?: string; completed?: boolean; verified?: boolean } };
   };
   const downloadDocument = async (who: string, employeeId: number, qualId: number) =>
     fetch(`${api.base}/employees/${employeeId}/qualifications/${qualId}/document`, { headers: { Authorization: `Bearer ${token[who]}` } });
@@ -74,7 +74,7 @@ describe("Qualification records", () => {
     });
     ok(res, 201);
     assert.equal(res.data.completed, false);
-    assert.equal((res.data as unknown as { verified: boolean }).verified, false);
+    assert.equal(res.data.verified, false);
 
     const row = await prisma.auditLog.findFirst({ where: { action: "CREATE", entity: "EmployeeQualification", entityId: String(res.data.id) }, orderBy: { id: "desc" } });
     assert.ok(row, "audit entry recorded");
