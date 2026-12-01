@@ -192,6 +192,9 @@ model Employee {
   qualificationExceptionsGranted QualificationException[]        @relation("QualificationExceptionGrantedBy")
   internshipDecisions            InternshipDecision[]            @relation("InternshipDecisionEmployee")
   internshipDecisionsMade        InternshipDecision[]            @relation("InternshipDecisionBy")
+  loansFacilityWithdrawn         LoanRequest[]                   @relation("LoanFacilityWithdrawnBy")
+  loansSettledEarly              LoanRequest[]                   @relation("LoanSettledEarlyBy")
+  loanInstalmentsRecovered       LoanInstalment[]                @relation("LoanInstalmentRecoveredBy")
 }
 
 /**
@@ -415,6 +418,7 @@ enum RequestType {
   INTERNSHIP_EXTENSION
   INTERNSHIP_CONVERSION
   OVERTIME
+  LOAN
 }
 
 enum RequestStatus {
@@ -464,6 +468,7 @@ model Request {
   qualificationException  QualificationException?
   internshipDecision      InternshipDecision?
   overtimeRequest         OvertimeRequest?
+  loanRequest             LoanRequest?
 
   @@index([employeeId, status])
 }
@@ -756,6 +761,56 @@ model AuditLog {
   createdAt DateTime  @default(now())
 
   @@index([entity, entityId])
+}
+
+// ---------- Loan / Salary Advance Policy (effective 5 October 2026) ----------
+
+model LoanRequest {
+  id        Int     @id @default(autoincrement())
+  requestId Int     @unique
+  request   Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  amountRequested Decimal @db.Decimal(12, 2)
+  monthsRequested Int
+  reason          String
+
+  // Snapshot of Employee.grossSalary at submission (clause 2). Null when the employee has no salary on
+  // file; the final approver (Finance) must then enter salaryBasis before approving (see services/loans.ts).
+  monthlySalaryAtRequest Decimal? @db.Decimal(12, 2)
+  salaryBasis            Decimal? @db.Decimal(12, 2)
+
+  // Clause 8: the final approver may approve a lower amount or a different repayment period.
+  amountApproved Decimal? @db.Decimal(12, 2)
+  monthsApproved Int?
+
+  // Clause 9: the facility can be withdrawn for misrepresentation or misuse without clearing what is owed.
+  facilityWithdrawnAt   DateTime?
+  facilityWithdrawnById Int?
+  facilityWithdrawnBy   Employee? @relation("LoanFacilityWithdrawnBy", fields: [facilityWithdrawnById], references: [id])
+  facilityWithdrawnNote String?
+
+  // Clause 3.4: early settlement of whatever remains outstanding at the time.
+  settledEarlyAt     DateTime?
+  settledEarlyById   Int?
+  settledEarlyBy     Employee? @relation("LoanSettledEarlyBy", fields: [settledEarlyById], references: [id])
+  settledEarlyAmount Decimal?  @db.Decimal(12, 2)
+
+  instalments LoanInstalment[]
+}
+
+// One row per repayment month, created once on final approval (clause 3.3: equal monthly deductions).
+model LoanInstalment {
+  id     Int         @id @default(autoincrement())
+  loanId Int
+  loan   LoanRequest @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  order  Int // 1-based month number
+  amount Decimal     @db.Decimal(12, 2)
+
+  recoveredAt   DateTime?
+  recoveredById Int?
+  recoveredBy   Employee? @relation("LoanInstalmentRecoveredBy", fields: [recoveredById], references: [id])
+
+  @@unique([loanId, order])
 }
 
 // ---------- Expense claims (Phase 2) ----------
@@ -1262,6 +1317,7 @@ enum SettlementItemKind {
   NOTICE_SHORTFALL
   LEAVE_ENCASHMENT
   EXPENSE_PAYABLE
+  LOAN_OUTSTANDING
   OTHER
 }
 

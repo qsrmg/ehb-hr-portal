@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Alert, Button, Card, Field, Info, Input, LinkButton, PageHeader, Select, Spinner, StatusBadge, Textarea } from "@/components/ui";
-import { AccommodationForm, AttendanceUpdateForm, LeaveForm, LetterForm, LETTER_TYPES, OvertimeForm, ResignationForm, TrainingForm, TRAINING_TYPES } from "@/components/RequestForms";
+import { AccommodationForm, AttendanceUpdateForm, LeaveForm, LetterForm, LETTER_TYPES, LoanForm, OvertimeForm, ResignationForm, TrainingForm, TRAINING_TYPES } from "@/components/RequestForms";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { ExpenseDetails, type ExpenseDetail } from "@/components/ExpenseDetails";
 import { TravelForm } from "@/components/TravelForm";
@@ -11,7 +11,9 @@ import { SettlementForm } from "@/components/SettlementForm";
 import { TravelDetails, type TravelDetail, type TravelFlags } from "@/components/TravelDetails";
 import { AssetRequestForm } from "@/components/AssetRequestForm";
 import { AssetRequestPanel, type AssetRequestDetail } from "@/components/AssetPanels";
+import { LoanDetails, type LoanDetail } from "@/components/LoanDetails";
 import { download, post } from "@/lib/api";
+import { hasRole, useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 
@@ -44,6 +46,8 @@ type Detail = {
   performance: { scorecardId: number | null } | null;
   requisition: RequisitionInfo | null;
   training: TrainingDetail | null;
+  loan: LoanDetail | null;
+  loanFinanceDecision: boolean;
 } & Partial<TravelFlags>;
 
 type TrainingDetail = {
@@ -63,7 +67,7 @@ type RequisitionInfo = {
 type Resignation = {
   reason: string; resignationDate: string; proposedLastDay: string; onProbation: boolean; noticeDays: number; noticeEndDate: string;
   earlyRelease: boolean; earlyReleaseRecommended: boolean | null; mayReleaseEarly: boolean; exitCaseId: number | null;
-  decision: "LINE_MANAGER" | "FINAL" | null; defaultLastWorkingDay: string; handoverWarning: string | null;
+  decision: "LINE_MANAGER" | "FINAL" | null; defaultLastWorkingDay: string; handoverWarning: string | null; loanWarning: string | null;
 };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
@@ -79,6 +83,7 @@ const ACTION_LABELS: Record<string, string> = {
 export default function RequestDetailPage() {
   const { id } = useParams<{ id: string }>();
   const search = useSearchParams();
+  const { user } = useAuth();
   const { data: r, loading, error, reload } = useApi<Detail>(`/requests/${id}`);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -89,6 +94,7 @@ export default function RequestDetailPage() {
   const [lastWorkingDay, setLastWorkingDay] = useState("");
   const [waiveShortfall, setWaiveShortfall] = useState(false);
   const [budget, setBudget] = useState({ salaryMin: "", salaryMax: "", budgetNote: "" });
+  const [loanDecision, setLoanDecision] = useState({ loanAmount: "", loanMonths: "", salaryBasis: "" });
 
   if (loading && !r) return <Spinner />;
   if (error || !r) return <Alert>{error}</Alert>;
@@ -104,7 +110,9 @@ export default function RequestDetailPage() {
           : { lastWorkingDay: lastWorkingDay || r.resignation.defaultLastWorkingDay, waiveShortfall }
         : action === "approve" && r.requisition?.confirmBudget
           ? { salaryMin: budget.salaryMin ? Number(budget.salaryMin) : undefined, salaryMax: budget.salaryMax ? Number(budget.salaryMax) : undefined, budgetNote: budget.budgetNote }
-          : {};
+          : action === "approve" && r.loanFinanceDecision
+            ? { loanAmount: loanDecision.loanAmount ? Number(loanDecision.loanAmount) : undefined, loanMonths: loanDecision.loanMonths ? Number(loanDecision.loanMonths) : undefined, salaryBasis: loanDecision.salaryBasis ? Number(loanDecision.salaryBasis) : undefined }
+            : {};
       await post(`/requests/${r.id}/${action}`, { comment, ...decision });
       setComment("");
       setNotice({ approve: "Approved.", reject: "Rejected.", return: "Returned to the employee for changes.", cancel: "Request cancelled." }[action]);
@@ -157,6 +165,9 @@ export default function RequestDetailPage() {
           {r.resignation && <ResignationForm requestId={r.id} initial={r.resignation} onDone={resubmitted} />}
           {r.type === "ASSET_REQUEST" && r.assetRequest && <AssetRequestForm requestId={r.id} initial={r.assetRequest} onDone={resubmitted} />}
           {r.type === "TRAINING" && r.training && <TrainingForm requestId={r.id} initial={r.training} onDone={resubmitted} />}
+          {r.type === "LOAN" && r.loan && "amountRequested" in r.loan && (
+            <LoanForm requestId={r.id} initial={{ amount: r.loan.amountRequested, months: r.loan.monthsRequested, reason: r.loan.reason }} onDone={resubmitted} />
+          )}
           {r.type === "RELIGIOUS_ACCOMMODATION" && <AccommodationForm requestId={r.id} initial={{ description: r.data.description ?? "" }} onDone={resubmitted} />}
           {r.type === "TRAVEL_SETTLEMENT" && r.settlement && r.expense && (
             <SettlementForm
@@ -327,6 +338,14 @@ export default function RequestDetailPage() {
             </Alert>
           )}
           {r.assetRequest && <AssetRequestPanel requestId={r.id} detail={r.assetRequest} canFulfil={r.canFulfil} onChanged={reload} />}
+          {r.loan && (
+            <LoanDetails
+              requestId={r.id}
+              loan={r.loan}
+              canFinanceAct={r.status === "APPROVED" && hasRole(user, "FINANCE") && r.employee.id !== user?.id}
+              onChanged={reload}
+            />
+          )}
           {r.travel && (
             <TravelDetails
               requestId={r.id}
@@ -344,6 +363,7 @@ export default function RequestDetailPage() {
               <div className="space-y-3">
                 {actionError && <Alert>{actionError}</Alert>}
                 {r.resignation?.handoverWarning && <Alert kind="warning">{r.resignation.handoverWarning}</Alert>}
+                {r.resignation?.loanWarning && <Alert kind="warning">{r.resignation.loanWarning}</Alert>}
                 {r.resignation?.decision === "LINE_MANAGER" && (
                   <Field label="Early release" hint={`The proposed last day is before the notice period ends (${fmtDate(r.resignation.noticeEndDate)}). HR decides.`}>
                     <Select value={earlyRelease} onChange={(e) => setEarlyRelease(e.target.value as "" | "yes" | "no")}>
@@ -382,6 +402,24 @@ export default function RequestDetailPage() {
                       <Field label="Salary to (PKR)"><Input type="number" min={0} value={budget.salaryMax} onChange={(e) => setBudget({ ...budget, salaryMax: e.target.value })} /></Field>
                     </div>
                     <Field label="Budget note (optional)"><Input value={budget.budgetNote} onChange={(e) => setBudget({ ...budget, budgetNote: e.target.value })} /></Field>
+                  </div>
+                )}
+                {r.loanFinanceDecision && r.loan && "amountRequested" in r.loan && (
+                  <div className="space-y-3 rounded-md bg-slate-50 p-3 ring-1 ring-slate-200">
+                    <p className="text-sm text-slate-700">Approve the amount and repayment period as requested, or enter different ones (clause 8: partial approval).</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Amount to approve (PKR)" hint={`Requested: PKR ${fmtMoney(r.loan.amountRequested)}`}>
+                        <Input type="number" min={0} step="0.01" value={loanDecision.loanAmount} onChange={(e) => setLoanDecision({ ...loanDecision, loanAmount: e.target.value })} />
+                      </Field>
+                      <Field label="Repayment period (months)" hint={`Requested: ${r.loan.monthsRequested}`}>
+                        <Input type="number" min={1} value={loanDecision.loanMonths} onChange={(e) => setLoanDecision({ ...loanDecision, loanMonths: e.target.value })} />
+                      </Field>
+                    </div>
+                    {r.loan.needsSalaryBasis && (
+                      <Field label="Employee's monthly salary (PKR)" hint="No salary is on file for this employee — enter it to check the request against the limit.">
+                        <Input type="number" required min={0} step="0.01" value={loanDecision.salaryBasis} onChange={(e) => setLoanDecision({ ...loanDecision, salaryBasis: e.target.value })} />
+                      </Field>
+                    )}
                   </div>
                 )}
                 <Field label="Comment" hint="Required when rejecting or returning">

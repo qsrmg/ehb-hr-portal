@@ -36,6 +36,7 @@ type Dashboard = {
   team: { onLeaveToday: number } | null;
   unreadNotifications: number;
   myTasks: { toDo: number; inProgress: number };
+  loan: { requestId: number; outstandingBalance: number } | null;
 };
 
 type MonthAttendance = { summary: AttendanceSummary; days: AttendanceDay[]; rules: { lateAfter: string } };
@@ -173,6 +174,15 @@ export default function DashboardPage() {
         {data.hr && <KpiCard label="On leave today" value={data.hr.onLeaveToday} icon={CalendarIcon} tone="primary" href="/team" />}
         {data.hr && <KpiCard label="Late warnings this month" value={data.hr.lateWarningsThisMonth} icon={ShieldAlert} tone="red" href="/admin/late-warnings" />}
       </div>
+
+      {data.loan && (
+        <GlassCard title="Loan / salary advance">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-slate-700">Outstanding balance: <strong>PKR {fmtMoney(data.loan.outstandingBalance)}</strong></p>
+            <Link href={`/requests/${data.loan.requestId}`} className="text-sm font-semibold text-primary hover:underline">View request</Link>
+          </div>
+        </GlassCard>
+      )}
 
       <AttendanceAnalytics
         month={month}

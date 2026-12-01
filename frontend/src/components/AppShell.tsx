@@ -57,6 +57,7 @@ const NAV: NavGroup[] = [
       { href: "/admin/payroll", label: "Payroll upload", icon: "wallet", show: any("FINANCE", "HR") },
       { href: "/admin/expenses", label: "Expense claims", icon: "file", show: any("FINANCE", "HR", "MANAGEMENT") },
       { href: "/admin/travel", label: "Travel", icon: "arrowRight", show: any("ADMIN", "FINANCE", "HR", "MANAGEMENT") },
+      { href: "/admin/loans", label: "Loans", icon: "wallet", show: any("FINANCE", "HR", "MANAGEMENT") },
       { href: "/admin/assets", label: "Assets", icon: "box", show: any("ADMIN", "HR", "FINANCE", "MANAGEMENT") },
       { href: "/admin/activity", label: "Activity monitoring", icon: "eye", show: any("HR") },
       { href: "/admin/expense-settings", label: "Expense & travel settings", icon: "settings", show: any("FINANCE", "HR") },

@@ -340,6 +340,55 @@ export function ResignationForm({ onDone, requestId, initial }: { onDone: Done; 
   );
 }
 
+type LoanRules = { minMonths: number; maxMonths: number; maxPercentOfSalary: number };
+
+export function LoanForm({ onDone, requestId, initial }: {
+  onDone: Done; requestId?: number; initial?: { amount: number; months: number; reason: string };
+}) {
+  const { data: rules } = useApi<LoanRules>("/loans/rules");
+  const [form, setForm] = useState({
+    amount: initial ? String(initial.amount) : "",
+    months: initial ? String(initial.months) : "",
+    reason: initial?.reason ?? "",
+  });
+  const { busy, error, run } = useSubmit(onDone);
+  const months = rules ? Array.from({ length: rules.maxMonths - rules.minMonths + 1 }, (_, i) => rules.minMonths + i) : [];
+  const monthsValue = form.months || (rules ? String(rules.minMonths + Math.floor((rules.maxMonths - rules.minMonths) / 2)) : "");
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => submitForm("loan", requestId, { ...form, months: monthsValue }, null));
+      }}
+    >
+      {error && <Alert>{error}</Alert>}
+      {rules && (
+        <p className="-mt-2 text-xs text-slate-500">
+          Up to {rules.maxPercentOfSalary}% of your monthly salary, repaid over {rules.minMonths} to {rules.maxMonths} months in equal monthly deductions. Goes to your Line Manager, then Finance.
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Amount (PKR)">
+          <Input type="number" required min={1} step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+        </Field>
+        <Field label="Preferred repayment period (months)">
+          <Select value={monthsValue} onChange={(e) => setForm({ ...form, months: e.target.value })}>
+            {months.map((m) => (
+              <option key={m} value={m}>{m} month{m === 1 ? "" : "s"}</option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Field label="Reason">
+        <Textarea required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+      </Field>
+      <Button type="submit" loading={busy}>{requestId ? "Resubmit" : "Submit loan request"}</Button>
+    </form>
+  );
+}
+
 export const LETTER_TYPES: Record<string, string> = {
   EXPERIENCE: "Experience Letter",
   EMPLOYMENT: "Employment Verification Letter",

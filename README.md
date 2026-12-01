@@ -99,7 +99,8 @@ The tests use a separate `hr_ms_test` database (created automatically), so your 
 - Leave & Attendance Policy: Permanent/Contractual/Intern quotas, the per-request maximum and Casual/Hajj Leave's overflow into Annual Leave, the probation gate, 24-hour sickness notification, Maternity and Paternity Leave (the ordinary date window, the Miscarriage/Stillbirth/Complication sub-cases, the lifetime-use cap), Hajj Leave's Line Manager + HOD chain, Religious Leave for Minorities, Iddat Leave, Overtime's two pay tiers, Annual Leave's two-phase allocation and lapsing, emergency ("Advance") leave during probation and notice, Sick Leave adjusted to Annual Leave without a certificate, and converting an unapproved absence to Annual Leave;
 - resignation and exit clearance: notice periods, early release, the four clearances, the final settlement, letters, deactivation and handover;
 - performance (BSC) — these backend tests: settings, templates, cycle eligibility, goals with and without the HOD step, confidentiality, self and manager review, calibration, appeal, the cycle overview. The browser test below (e2e) separately walks through one scorecard once end to end, including the live score calculation, calibration and an appeal, but not every branch above (e.g. it never exercises the separate-HOD approval step, only the HOD-is-also-Line-Manager case);
-- hiring: who can raise requisitions, the three approval routes, Finance's budget confirmation, headcount, returned/rejected/withdrawn requisitions, posting windows, eligibility, confidentiality until shortlisting, external candidates, internal and external hires, the draft replacement.
+- hiring: who can raise requisitions, the three approval routes, Finance's budget confirmation, headcount, returned/rejected/withdrawn requisitions, posting windows, eligibility, confidentiality until shortlisting, external candidates, internal and external hires, the draft replacement;
+- Loan / Salary Advance Policy: the salary and repayment-period limits, the probation gate, blocking a new request while an earlier one is outstanding, the approval chain and its two settings, the self-decision guard and Management stand-in, the equal-instalment schedule (including the policy's own worked example), partial approval, entering a missing salary basis, instalment recovery, early settlement, withdrawing the facility, the exit settlement pre-fill, and the Line-Manager-sees-status-only privacy rule with its audit entry.
 
 ### Browser tests (e2e)
 
@@ -118,10 +119,21 @@ One command runs every browser test (design screenshots, Travel, My Inventory, R
 - **Exit clearance** opens on HR's approval, or when HR starts an exit for a termination, end of contract or other reason (*Exit Clearance → Start an exit*):
   - IT / Admin, the Line Manager and HR clear in parallel;
   - IT / Admin can only clear once My Inventory shows the employee as cleared and no asset incident is waiting for a decision;
-  - Finance clears last, by recording the final settlement. It comes pre-filled with asset recoveries, unsettled travel advances, approved claims not yet paid, notice days not served, and unused Annual Leave days (leave encashment can be switched off in *Rules & Settings*). Finance enters the amounts; the portal does not calculate salary.
+  - Finance clears last, by recording the final settlement. It comes pre-filled with asset recoveries, unsettled travel advances, an outstanding loan/salary advance balance, approved claims not yet paid, notice days not served, and unused Annual Leave days (leave encashment can be switched off in *Rules & Settings*). Finance enters the amounts; the portal does not calculate salary.
 - **Letters:** once all four have cleared, HR issues the experience and relieving letters. They are emailed as PDFs to the employee's personal email, and HR can download them.
-- **Deactivation:** the login is switched off automatically at the end of the last working day (hourly job), even if clearance is not finished. HR then completes the exit. *Complete exit* is blocked until every card is cleared and the leaver's team, departments, pending approvals and clearance cards are reassigned (one click on the exit page). HR is warned about this when approving the resignation.
+- **Deactivation:** the login is switched off automatically at the end of the last working day (hourly job), even if clearance is not finished. HR then completes the exit. *Complete exit* is blocked until every card is cleared and the leaver's team, departments, pending approvals and clearance cards are reassigned (one click on the exit page). HR is warned about this when approving the resignation, including about an outstanding loan/salary advance.
 - **Exit interview:** optional, filled in by the employee (or recorded by HR) and visible to HR only.
+
+## Loan / salary advance
+
+- **Apply** (More requests → Loan / salary advance): amount and preferred repayment period (2 to 4 months, a setting), up to 50% of monthly salary (a setting, from the employee record). Blocked while probation is not yet confirmed, or an earlier loan/advance still has an outstanding balance.
+- **Approval chain:** Line Manager, then Finance as the final approver. *Rules & Settings* can add an HR step before Finance, and can limit the Line Manager step to an employee's first request only. The usual self-decision guard and Management stand-in apply — Finance can never approve their own loan/advance.
+- **Attendance is not an automatic check:** the approver sees the employee's current-month attendance summary for context instead.
+- **Decision:** Finance can approve the amount and repayment period as requested, or a lower amount or different period (partial approval). If the employee has no salary on file, Finance enters it at this step so the 50% limit can be checked.
+- **Repayment:** equal monthly instalments, rounded to the nearest PKR (the last one takes the remainder). Finance records each instalment as recovered (*Loans* page or the request itself) — no payroll calculation, the portal never computes salary. The employee can ask for early settlement at any time; Finance records the amount and closes it.
+- **Privacy:** amounts are visible to the employee, Finance, HR and Management. The Line Manager sees only that a request exists and its status, never the amount. HR's view of another employee's amounts is recorded in the audit log.
+- **Misrepresentation or misuse:** Finance or HR can withdraw the facility with a note; the amount already owed stays recoverable.
+- **On exit:** an outstanding balance is pre-filled into the final settlement, the same pattern as an unsettled travel advance.
 
 ## Performance (BSC)
 

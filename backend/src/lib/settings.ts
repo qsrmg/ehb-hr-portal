@@ -92,6 +92,12 @@ export const SETTING_DEFAULTS = {
   "tasks.defaultPriority": { value: "MEDIUM", label: "Default priority for a new task", list: TASK_PRIORITY_LIST_VALUES },
   "tasks.employeesCanCreateOwnTasks": { value: "1", label: "Let employees create tasks for themselves", boolean: true },
   "tasks.sendEmails": { value: "1", label: "Also email task notifications (assigned, status changed, overdue digest), not just the in-app notification", boolean: true },
+  // Loan / Salary Advance Policy (effective 5 October 2026). See DECISIONS.md.
+  "loan.maxPercentOfSalary": { value: "50", label: "Maximum loan/advance as a percentage of monthly salary (Loan / Salary Advance Policy §2)" },
+  "loan.minMonths": { value: "2", label: "Minimum repayment period, in months (Loan / Salary Advance Policy §3)" },
+  "loan.maxMonths": { value: "4", label: "Maximum repayment period, in months (Loan / Salary Advance Policy §3)" },
+  "loan.hrStepEnabled": { value: "0", label: "Also require HR approval before Finance's final decision on a loan/advance", boolean: true },
+  "loan.lineManagerOnFirstRequestOnly": { value: "0", label: "Only require Line Manager approval on an employee's first loan/advance request (later ones skip straight to Finance)", boolean: true },
 } as const satisfies Record<string, { value: string; label: string; optional?: boolean; text?: boolean; boolean?: boolean; role?: boolean; list?: readonly string[]; hint?: string }>;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

@@ -176,6 +176,7 @@ async function main() {
     ["seed-assets-management-policy.pdf", "Employee Assets Management Policy", "POLICY", "Issuance, use, protection, maintenance, return and management of EHB-owned assets. Effective 5 October 2026.", true],
     ["seed-promotion-increment-policy.pdf", "Promotion & Increment Policy", "POLICY", "Salary increments and promotions based on performance, KPI achievement and business requirements, evaluated twice a year (June and December). Effective 5 October 2026.", true],
     ["seed-resignation-exit-policy.pdf", "Employee Resignation & Exit Policy", "POLICY", "Resignation, notice period, handover, clearance and final settlement for an orderly separation from EHB. Effective 5 October 2026.", true],
+    ["seed-loan-policy.pdf", "Employee Loan / Salary Advance Policy", "POLICY", "Limited financial assistance for genuine personal or emergency requirements, repaid in 2 to 4 equal monthly instalments. Effective 5 October 2026.", true],
     ["seed-expense-form.pdf", "Expense Claim Form", "HR_FORM", "Sample HR form.", false],
   ] as const) {
     const full = path.join(docsDir, file);

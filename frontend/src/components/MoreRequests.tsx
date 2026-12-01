@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/requests/new/asset", label: "Request an asset" },
   { href: "/requests/new/training", label: "Request training" },
   { href: "/requests/new/overtime", label: "Log overtime" },
+  { href: "/requests/new/loan", label: "Loan / salary advance" },
   { href: "/requests/new/religious-accommodation", label: "Religious accommodation (confidential)" },
   { href: "/requests", label: "All my requests" },
 ];

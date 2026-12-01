@@ -20,6 +20,7 @@ const GROUPS: { title: string; prefixes: string[] }[] = [
   { title: "Exit and resignation", prefixes: ["exit."] },
   { title: "Performance", prefixes: ["performance."] },
   { title: "Hiring", prefixes: ["hiring."] },
+  { title: "Loans", prefixes: ["loan."] },
   { title: "Assets", prefixes: ["assets."] },
   { title: "Activity monitoring", prefixes: ["activity."] },
   { title: "Tasks", prefixes: ["tasks."] },

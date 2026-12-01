@@ -15,9 +15,10 @@ import {
   resolveSteps, restartChain, TYPE_LABELS, type OnApproved, type StepSpec,
 } from "../services/approvals.js";
 import { deductLeave, evaluateLeave, flagForSalaryDeduction } from "../services/leave.js";
-import { computeStatus, getAttendanceRules, holidayMap } from "../services/attendance.js";
+import { computeStatus, getAttendanceRules, holidayMap, monthlyAttendance } from "../services/attendance.js";
 import { letterPdf } from "../services/pdf.js";
 import { evaluateExpense, expenseChain, expenseClaimSchema, lineApproved, pkr, round2 } from "../services/expenses.js";
+import { evaluateLoan, instalmentSchedule, loanChain, loanRules, outstandingBalance, outstandingLoanWarning } from "../services/loans.js";
 import { evaluateTraining, trainingChain, trainingRules, trainingSchema, TRAINING_TYPE_LABELS } from "../services/training.js";
 import {
   advanceDue, approvedTotal, evaluateSettlement, evaluateTravel, KIND_LABELS, MODE_LABELS, SETTLEMENT_CHAIN, settlementLineSchema,
@@ -249,6 +250,7 @@ async function prepare(
   if (type === "ASSET_REQUEST") return prepareAssetRequest(body);
   if (type === "RESIGNATION") return prepareResignation(user, body, existingId);
   if (type === "TRAINING") return prepareTraining(user, body, existingId);
+  if (type === "LOAN") return prepareLoan(user, body, existingId);
 
   if (type === "RELIGIOUS_ACCOMMODATION") {
     const input = parse(accommodationSchema, body);
@@ -381,6 +383,30 @@ async function prepareTraining(user: AuthUser, body: unknown, existingId?: numbe
   };
 }
 
+const loanSchema = z.object({
+  amount: z.coerce.number().positive("Enter an amount greater than 0"),
+  months: z.coerce.number().int(),
+  reason: z.string().trim().min(3, "Give a reason"),
+});
+
+/** Loan / Salary Advance: Line Manager, then (optionally) HR, then Finance as the final approver. */
+async function prepareLoan(user: AuthUser, body: unknown, existingId?: number): Promise<Prepared> {
+  const input = parse(loanSchema, body);
+  const result = await evaluateLoan(user.id, input, existingId);
+  if (result.errors.length) throw new HttpError(400, result.errors.join("; "));
+  const chain = await loanChain(user.id, existingId);
+  return {
+    title: `Loan / Salary Advance · ${pkr(input.amount)} over ${input.months} month${input.months === 1 ? "" : "s"}`,
+    data: {},
+    chain,
+    persist: async (tx, requestId, isUpdate) => {
+      const fields = { amountRequested: input.amount, monthsRequested: input.months, reason: input.reason, monthlySalaryAtRequest: result.monthlySalary };
+      if (isUpdate) await tx.loanRequest.update({ where: { requestId }, data: fields });
+      else await tx.loanRequest.create({ data: { requestId, ...fields } });
+    },
+  };
+}
+
 const resignationSchema = z.object({
   reason: z.string().trim().min(3, "Give the reason for resigning"),
   proposedLastDay: ymdString,
@@ -424,6 +450,11 @@ const decisionSchema = z.object({
   salaryMin: z.coerce.number().optional(),
   salaryMax: z.coerce.number().optional(),
   budgetNote: z.string().max(1000).optional(),
+  // Loan / Salary Advance: Finance may approve a lower amount or a different repayment period at its step
+  // (clause 8), and must supply the salary basis when the employee has no salary on file.
+  loanAmount: z.coerce.number().positive().optional(),
+  loanMonths: z.coerce.number().int().optional(),
+  salaryBasis: z.coerce.number().positive().optional(),
 });
 type Decision = z.infer<typeof decisionSchema>;
 
@@ -456,6 +487,35 @@ const resignationDecision = (body: Decision, approverId: number): OnStepApproved
     employeeId: ctx.employeeId, type: "RESIGNATION", reason: r.reason, requestId: ctx.requestId, startedById: approverId,
     noticeGivenOn: r.resignationDate, noticeDays: r.noticeDays, noticeEndDate: r.noticeEndDate, lastWorkingDay: lastDay,
     shortfallDays, shortfallWaived: shortfallDays > 0 && !!body.waiveShortfall,
+  });
+};
+
+/**
+ * Loan / Salary Advance: at Finance's step (always final — see loanChain), Finance may override the amount
+ * or repayment months (clause 8) and must supply the salary basis if the employee had none on file at
+ * submission. On approval, an equal-instalment repayment schedule is created (services/loans.ts).
+ */
+const loanDecision = (body: Decision): OnStepApproved => async (tx, ctx) => {
+  if (ctx.type !== "LOAN" || ctx.step.label !== "Finance") return;
+  const loan = await tx.loanRequest.findUniqueOrThrow({ where: { requestId: ctx.requestId } });
+  let monthlySalary = loan.monthlySalaryAtRequest != null ? Number(loan.monthlySalaryAtRequest) : loan.salaryBasis != null ? Number(loan.salaryBasis) : null;
+  if (monthlySalary == null) {
+    if (body.salaryBasis == null) throw new HttpError(400, "The employee has no salary on file. Enter their monthly salary to approve this request.");
+    monthlySalary = body.salaryBasis;
+    await tx.loanRequest.update({ where: { id: loan.id }, data: { salaryBasis: body.salaryBasis } });
+  }
+  const rules = await loanRules();
+  const amount = body.loanAmount ?? Number(loan.amountRequested);
+  const months = body.loanMonths ?? loan.monthsRequested;
+  if (months < rules.minMonths || months > rules.maxMonths) {
+    throw new HttpError(400, `The repayment period must be between ${rules.minMonths} and ${rules.maxMonths} months`);
+  }
+  const maxAllowed = Math.round((monthlySalary * rules.maxPercentOfSalary) / 100);
+  if (amount > maxAllowed) throw new HttpError(400, `The approved amount cannot be more than ${rules.maxPercentOfSalary}% of the employee's monthly salary (${pkr(maxAllowed)})`);
+  const schedule = instalmentSchedule(amount, months);
+  await tx.loanRequest.update({
+    where: { id: loan.id },
+    data: { amountApproved: amount, monthsApproved: months, instalments: { create: schedule.map((amt, i) => ({ order: i + 1, amount: amt })) } },
   });
 };
 
@@ -601,6 +661,7 @@ const TYPE_ROUTES: Record<string, RequestType> = {
   training: "TRAINING",
   "religious-accommodation": "RELIGIOUS_ACCOMMODATION",
   overtime: "OVERTIME",
+  loan: "LOAN",
 };
 
 async function saveAttachments(tx: Tx, requestId: number, files: Express.Multer.File[]) {
@@ -691,8 +752,10 @@ for (const action of ["approve", "reject", "return"] as const) {
       if (subjectId === user.id) throw new HttpError(403, "This request is not waiting for your approval");
     }
     const resignation = resignationDecision(body, user.id);
+    const loan = loanDecision(body);
     await actOnRequest(id, user, action.toUpperCase() as "APPROVE", body.comment, onApproved, async (tx, ctx) => {
       await resignation(tx, ctx);
+      await loan(tx, ctx);
       await manpowerStepApproved(tx, ctx, body, user.id);
     });
     if (action === "approve") {
@@ -812,6 +875,13 @@ const detailInclude = {
   leaveRequest: { include: { leaveType: true } },
   attendanceUpdateRequest: true,
   overtimeRequest: true,
+  loanRequest: {
+    include: {
+      instalments: { orderBy: { order: "asc" }, include: { recoveredBy: { select: { fullName: true } } } },
+      facilityWithdrawnBy: { select: { fullName: true } },
+      settledEarlyBy: { select: { fullName: true } },
+    },
+  },
   expenseClaim: {
     include: {
       lines: { orderBy: { order: "asc" }, include: { category: true, receipt: { select: { id: true, fileName: true, size: true } } } },
@@ -945,6 +1015,11 @@ requestsRouter.get("/:id", async (req, res) => {
   if (r.type === "RELIGIOUS_ACCOMMODATION" && r.employeeId !== user.id) {
     await audit(user.id, "VIEW_SENSITIVE", "ReligiousAccommodationRequest", r.id);
   }
+  // Loan / Salary Advance Policy: amounts are visible to the employee, Finance, HR and Management; the Line
+  // Manager sees status only (see loanDetail below). Audited only for HR, per the policy.
+  if (r.type === "LOAN" && r.employeeId !== user.id && hasRole(user, "HR")) {
+    await audit(user.id, "VIEW_SENSITIVE", "LoanRequest", r.id);
+  }
   res.json({
     id: r.id,
     type: r.type,
@@ -1007,6 +1082,9 @@ requestsRouter.get("/:id", async (req, res) => {
           reason: r.attendanceUpdateRequest.reason,
         }
       : null,
+    loan: r.loanRequest ? await loanDetail(r, user) : null,
+    // Only at Finance's own step: the override fields (amount, months, salary basis) shown before approving.
+    loanFinanceDecision: r.type === "LOAN" && !!current && current.label === "Finance" && canActOnStep(user, r.employeeId, current, priorApproverIds(r.steps, current.order)),
     training: r.trainingRequest
       ? {
           programmeTitle: r.trainingRequest.programmeTitle,
@@ -1098,6 +1176,36 @@ requestsRouter.get("/:id", async (req, res) => {
   });
 });
 
+/**
+ * Loan / Salary Advance Policy: amounts visible to the employee, Finance, HR and Management; the Line
+ * Manager (and anyone else on the chain) sees only that it exists and its status. Attendance is not an
+ * automatic eligibility check (clause 4) — the current month's summary is shown to whoever can see the
+ * request instead, the same figures the Line Manager already sees on Team/Attendance.
+ */
+async function loanDetail(r: Detail, user: AuthUser) {
+  const l = r.loanRequest!;
+  const canSeeAmounts = r.employeeId === user.id || hasRole(user, "HR", "FINANCE", "MANAGEMENT");
+  const balance = outstandingBalance(l, l.instalments);
+  const today = todayYmd();
+  const attendanceSummary = (await monthlyAttendance(r.employeeId, Number(today.slice(0, 4)), Number(today.slice(5, 7)))).summary;
+  if (!canSeeAmounts) return { monthsRequested: l.monthsRequested, facilityWithdrawn: !!l.facilityWithdrawnAt, attendanceSummary };
+  return {
+    amountRequested: Number(l.amountRequested),
+    monthsRequested: l.monthsRequested,
+    reason: l.reason,
+    monthlySalaryAtRequest: l.monthlySalaryAtRequest == null ? null : Number(l.monthlySalaryAtRequest),
+    salaryBasis: l.salaryBasis == null ? null : Number(l.salaryBasis),
+    needsSalaryBasis: l.monthlySalaryAtRequest == null && l.salaryBasis == null,
+    amountApproved: l.amountApproved == null ? null : Number(l.amountApproved),
+    monthsApproved: l.monthsApproved,
+    instalments: l.instalments.map((i) => ({ order: i.order, amount: Number(i.amount), recoveredAt: i.recoveredAt, recoveredBy: i.recoveredBy?.fullName ?? null })),
+    outstandingBalance: balance,
+    facilityWithdrawn: l.facilityWithdrawnAt ? { at: l.facilityWithdrawnAt, by: l.facilityWithdrawnBy?.fullName ?? null, note: l.facilityWithdrawnNote } : null,
+    settledEarly: l.settledEarlyAt ? { at: l.settledEarlyAt, by: l.settledEarlyBy?.fullName ?? null, amount: l.settledEarlyAmount == null ? null : Number(l.settledEarlyAmount) } : null,
+    attendanceSummary,
+  };
+}
+
 /** Resignation details, and what the current approver must decide (early release, last working day). */
 async function resignationDetail(r: Detail, user: AuthUser, current: Detail["steps"][number] | undefined) {
   const x = r.resignation!;
@@ -1109,6 +1217,10 @@ async function resignationDetail(r: Detail, user: AuthUser, current: Detail["ste
   // Warn HR at approval time about the team and approvals the leaver still holds.
   const warning = r.status === "PENDING" && hasRole(user, "HR", "MANAGEMENT") && user.id !== r.employeeId
     ? handoverWarning(r.employee.fullName, await handoverFor(r.employeeId))
+    : null;
+  // Loan / Salary Advance Policy clause 6.2: HR is warned about an outstanding loan when approving an exit.
+  const loanWarning = r.status === "PENDING" && hasRole(user, "HR", "MANAGEMENT") && user.id !== r.employeeId
+    ? await outstandingLoanWarning(r.employeeId)
     : null;
   return {
     reason: x.reason,
@@ -1124,6 +1236,7 @@ async function resignationDetail(r: Detail, user: AuthUser, current: Detail["ste
     decision: canAct ? (isFinal ? "FINAL" : current!.label === "Line Manager" && early ? "LINE_MANAGER" : null) : null,
     defaultLastWorkingDay: ymd(early && !mayReleaseEarly ? x.noticeEndDate : x.proposedLastDay),
     handoverWarning: warning,
+    loanWarning,
   };
 }
 

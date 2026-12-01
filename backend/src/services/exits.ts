@@ -10,6 +10,7 @@ import { addWorkingDays } from "./attendance.js";
 import { balancesFor } from "./leave.js";
 import { approvedTotal, outstandingAdvance } from "./travel.js";
 import { round2 } from "./expenses.js";
+import { outstandingBalance } from "./loans.js";
 import type { StepSpec } from "./approvals.js";
 import type { ClearanceArea, ExitChecklistItemStatus, ExitType, Role, Prisma } from "../generated/prisma/client.js";
 
@@ -279,6 +280,7 @@ const SETTLEMENT_KIND_LABELS = {
   NOTICE_SHORTFALL: "Notice period not served",
   LEAVE_ENCASHMENT: "Annual Leave encashment",
   EXPENSE_PAYABLE: "Approved claim not yet paid",
+  LOAN_OUTSTANDING: "Loan / salary advance not fully repaid",
   EMERGENCY_LEAVE: "Emergency leave during notice period",
   OTHER: "Other",
 } as const;
@@ -310,6 +312,16 @@ export async function settlementDraft(caseId: number) {
     const settled = t.settlement?.request.status === "APPROVED";
     const state = t.cancelledAt ? "trip cancelled" : settled ? "unspent part" : "no approved settlement yet";
     items.push({ kind: "TRAVEL_ADVANCE", direction: "DEDUCT", description: `Trip #${t.request.id} ${t.origin} → ${t.destination} (${state})`, days: null, amount: due });
+  }
+
+  // Loan / Salary Advance Policy §6.2: an outstanding balance becomes immediately recoverable on exit.
+  const loans = await prisma.loanRequest.findMany({
+    where: { request: { employeeId: c.employeeId, status: "APPROVED" } },
+    include: { instalments: true, request: { select: { id: true } } },
+  });
+  for (const l of loans) {
+    const due = outstandingBalance(l, l.instalments);
+    if (due > 0) items.push({ kind: "LOAN_OUTSTANDING", direction: "DEDUCT", description: `Loan / salary advance request #${l.request.id}`, days: null, amount: due });
   }
 
   const claims = await prisma.expenseClaim.findMany({

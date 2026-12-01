@@ -7,6 +7,7 @@ import { balancesFor } from "../services/leave.js";
 import { pendingForUserWhere, TYPE_LABELS } from "../services/approvals.js";
 import { getSettings } from "../lib/settings.js";
 import { myTasksSummary } from "../services/tasks.js";
+import { outstandingBalance, outstandingLoan } from "../services/loans.js";
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
@@ -17,7 +18,7 @@ dashboardRouter.get("/", async (req, res) => {
   const today = todayYmd();
   const { year, month } = parseMonth(undefined);
 
-  const [todayRecord, attendance, balances, myPending, tasks, unread, latestPayslip, recent, settings, annual] = await Promise.all([
+  const [todayRecord, attendance, balances, myPending, tasks, unread, latestPayslip, recent, settings, annual, loan] = await Promise.all([
     prisma.attendanceRecord.findUnique({ where: { employeeId_date: { employeeId: user.id, date: toDate(today) } } }),
     monthlyAttendance(user.id, year, month),
     balancesFor(user.id, year),
@@ -43,6 +44,7 @@ dashboardRouter.get("/", async (req, res) => {
     }),
     getSettings(),
     prisma.leaveType.findUnique({ where: { code: "AL" }, select: { carryForwardMax: true } }),
+    outstandingLoan(user.id),
   ]);
   const stepLabel = (r: (typeof recent)[number]) => (r.status === "PENDING" ? r.steps.find((s) => s.order === r.currentStep)?.label ?? null : null);
 
@@ -96,6 +98,7 @@ dashboardRouter.get("/", async (req, res) => {
       employee: s.request.employee.fullName, pendingSince: s.pendingSince,
     })),
     unreadNotifications: unread,
+    loan: loan ? { requestId: loan.request.id, outstandingBalance: outstandingBalance(loan, loan.instalments) } : null,
     latestPayslip: latestPayslip ? { id: latestPayslip.id, year: latestPayslip.year, month: latestPayslip.month, monthName: MONTHS[latestPayslip.month - 1], netPay: Number(latestPayslip.netPay) } : null,
     hr,
     team,

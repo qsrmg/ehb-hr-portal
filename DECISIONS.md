@@ -81,6 +81,22 @@ These clauses are left open, unclear or conflicting in the policy itself; each e
 | ☐ | Travel: Management also approves above / max advance | — / — | |
 | ☐ | Travel: daily allowance / mileage per km / hotel per night | — / — / — | |
 | ☐ | Travel: settlement due within (days after return) without a late-claim justification | 10 | |
+| ☐ | Loan/advance: max % of monthly salary / repayment months | 50% / 2-4 | |
+| ☐ | Loan/advance: HR step before Finance / Line Manager on every request | Off / On | |
+
+**Loan / Salary Advance Policy (effective 5 October 2026)**
+
+Supersedes the earlier assumption that EHB does not offer employee loans (an out-of-scope note from an earlier read-only policy audit, never itself a decision recorded here — there was nothing to revert). Reuses the generic approval engine, notify/audit, and the exit settlement pre-fill pattern already used for travel advances.
+
+| Setting | Controls | Default | Clause left open | Decide |
+|---|---|---|---|---|
+| `loan.maxPercentOfSalary` | Maximum loan/advance as a percentage of monthly salary | 50 | §2.1 states this figure directly | — |
+| `loan.minMonths` / `loan.maxMonths` | Repayment period range | 2 / 4 | §3.1 states this directly | — |
+| `loan.hrStepEnabled` | Adds an HR step before Finance's final decision | Off (Finance decides alone) | §5.3 says final approval is "subject to HR/Finance authorization" without saying whether both must act or either is enough | HR/Finance |
+| `loan.lineManagerOnFirstRequestOnly` | Whether only the employee's *first* loan/advance request needs Line Manager approval, or every request does | Off (every request goes to the Line Manager) | §5.2 names the Line Manager step for the "first request" specifically, without saying whether later ones skip it | HR |
+| Attendance record (clause 4: "satisfactory... attendance record") | **Not** an automatic eligibility check — the employee's current-month attendance summary (on time/late/half day/absent) is shown to the approver instead, as context | Not enforced | The policy gives no threshold for "satisfactory" | HR — decide whether a numeric threshold should block a request automatically |
+| "Any exceptional repayment arrangement" (§6.3) | **Not built.** Finance can record an early settlement (§3.4) or withdraw the facility (§9); there is no feature for Finance/HR to change an already-approved loan's months or schedule afterwards | Not built | §6.3 does not say what an "exceptional arrangement" is | HR/Finance — describe a concrete case before this is built |
+| Repayment recovery | **Built** as a manual Finance action per instalment (*Loans* page or the request itself) — no payroll calculation, the portal never computes salary, matching Expense/Travel | Finance-recorded only | §6.1 says deductions are "from salary"; the portal has no payroll engine to act on that automatically | — |
 
 **Assets, exit and hiring**
 
