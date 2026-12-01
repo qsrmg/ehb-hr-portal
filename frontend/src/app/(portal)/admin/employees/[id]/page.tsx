@@ -12,6 +12,7 @@ import { AssetClearanceCard } from "@/components/AssetPanels";
 import { ProbationCard } from "@/components/ProbationCard";
 import { InternshipCard } from "@/components/InternshipCard";
 import { QualificationCard } from "@/components/QualificationCard";
+import { RelativesCard } from "@/components/RelativesCard";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
 type Option = { id: number; name?: string; fullName?: string; code?: string };
@@ -202,6 +203,8 @@ export default function EmployeeDetailPage() {
       <InternshipCard emp={emp} canAct={isHr} onChanged={reload} />
 
       <QualificationCard employeeId={emp.id} canAct={isHr} />
+
+      <RelativesCard employeeId={emp.id} isSelf={emp.id === user?.id} canAct={isHr} />
 
       {hasRole(user, "HR", "ADMIN", "FINANCE", "MANAGEMENT") && <AssetClearanceCard employeeId={emp.id} />}
 

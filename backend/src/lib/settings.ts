@@ -98,6 +98,8 @@ export const SETTING_DEFAULTS = {
   "loan.maxMonths": { value: "4", label: "Maximum repayment period, in months (Loan / Salary Advance Policy §3)" },
   "loan.hrStepEnabled": { value: "0", label: "Also require HR approval before Finance's final decision on a loan/advance", boolean: true },
   "loan.lineManagerOnFirstRequestOnly": { value: "0", label: "Only require Line Manager approval on an employee's first loan/advance request (later ones skip straight to Finance)", boolean: true },
+  // Code of Conduct §19 (Employment of Relatives). See DECISIONS.md.
+  "relatives.reminderEnabled": { value: "0", label: "Remind employees who have not yet confirmed their relatives declaration", boolean: true },
 } as const satisfies Record<string, { value: string; label: string; optional?: boolean; text?: boolean; boolean?: boolean; role?: boolean; list?: readonly string[]; hint?: string }>;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

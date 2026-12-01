@@ -82,6 +82,12 @@ model Employee {
   grade               String?
   roleSince           DateTime?      @db.Date // empty = joining date; set again by an internal move
 
+  // Code of Conduct §19 (Employment of Relatives): HR's record that this employee's declaration was
+  // collected at joining (by any means — not necessarily through the portal), and the employee's own
+  // confirmation that they have no relatives at EHB. Both are empty = the profile still prompts them.
+  relativesDeclarationCollectedAt DateTime?
+  relativesConfirmedNoneAt        DateTime?
+
   departmentId Int?
   department   Department? @relation("DepartmentMembers", fields: [departmentId], references: [id])
   managerId    Int?
@@ -195,6 +201,15 @@ model Employee {
   loansFacilityWithdrawn         LoanRequest[]                   @relation("LoanFacilityWithdrawnBy")
   loansSettledEarly              LoanRequest[]                   @relation("LoanSettledEarlyBy")
   loanInstalmentsRecovered       LoanInstalment[]                @relation("LoanInstalmentRecoveredBy")
+  relativeDeclarations           RelativeDeclaration[]           @relation("RelativeDeclarer")
+  relativeDeclaredAbout          RelativeDeclaration[]           @relation("RelativeDeclared")
+  relativeDeclarationsMade       RelativeDeclaration[]           @relation("RelativeDeclaredBy")
+  relativeConflictsAsA           RelativeConflict[]              @relation("RelativeConflictA")
+  relativeConflictsAsB           RelativeConflict[]              @relation("RelativeConflictB")
+  relativeConflictsHodConfirmed  RelativeConflict[]              @relation("RelativeConflictHodConfirmedBy")
+  relativeConflictsHrConfirmed   RelativeConflict[]              @relation("RelativeConflictHrConfirmedBy")
+  relativeConflictsTransferred   RelativeConflict[]              @relation("RelativeConflictTransferred")
+  jobApplicationsReferred        JobApplication[]                @relation("ApplicationReferredBy")
 }
 
 /**
@@ -761,6 +776,107 @@ model AuditLog {
   createdAt DateTime  @default(now())
 
   @@index([entity, entityId])
+}
+
+// ---------- Employment of Relatives (Code of Conduct §19, effective 5 October 2026) ----------
+
+// The clause's own list ("includes and is not limited to"); OTHER covers anything else, with free text.
+enum RelativeRelationship {
+  PARENT
+  GRANDPARENT
+  IN_LAW
+  SPOUSE_OR_PARTNER
+  COUSIN
+  CHILD
+  GRANDCHILD
+  SIBLING
+  UNCLE_OR_AUNT
+  NIECE_OR_NEPHEW
+  STEPPARENT
+  STEPCHILD
+  ADOPTED_CHILD
+  OTHER
+}
+
+model RelativeDeclaration {
+  id         Int      @id @default(autoincrement())
+  // The employee making the declaration (themself, or HR on their behalf — see declaredById).
+  employeeId Int
+  employee   Employee @relation("RelativeDeclarer", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  // The relative: always named, and linked to their own Employee record when they are one — so a pair
+  // declared by either side resolves to the same employee and is shown once, not duplicated.
+  relativeName       String
+  relativeEmployeeId Int?
+  relativeEmployee   Employee?            @relation("RelativeDeclared", fields: [relativeEmployeeId], references: [id])
+  relationship       RelativeRelationship
+  relationshipOther  String? // required when relationship = OTHER
+  // The relative has applied, or is applying, for a job — not yet an EHB employee. `department` is then the
+  // department they are in or applying to (free text), used only to anticipate a same-department conflict
+  // before they are hired; once relativeEmployeeId is set, the real department comes from that record.
+  isApplicant        Boolean              @default(false)
+  department         String?
+  notes              String?
+
+  declaredById Int
+  declaredBy   Employee @relation("RelativeDeclaredBy", fields: [declaredById], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  conflicts RelativeConflict[]
+
+  @@index([employeeId])
+  @@index([relativeEmployeeId])
+}
+
+enum RelativeConflictKind {
+  REPORTING_LINE
+  SAME_DEPARTMENT
+}
+
+enum RelativeConflictStatus {
+  OPEN
+  RESOLVED_TRANSFER
+  ACCEPTED_EXCEPTION
+}
+
+/**
+ * Detected automatically from a declared pair (services/relatives.ts): one is the other's manager or HOD,
+ * directly or up the chain (clause 19a), or they joined the same department at different times (19c).
+ * Resolution needs both the relevant Head of Department and Head HR (the HOD of the HR department) to
+ * confirm — the portal never moves anyone itself; HR performs the transfer normally, the portal only
+ * records that the decision was made and by whom.
+ */
+model RelativeConflict {
+  id            Int                    @id @default(autoincrement())
+  declarationId Int
+  declaration   RelativeDeclaration    @relation(fields: [declarationId], references: [id], onDelete: Cascade)
+  employeeAId   Int
+  employeeA     Employee               @relation("RelativeConflictA", fields: [employeeAId], references: [id])
+  employeeBId   Int
+  employeeB     Employee               @relation("RelativeConflictB", fields: [employeeBId], references: [id])
+  kind          RelativeConflictKind
+  status        RelativeConflictStatus @default(OPEN)
+  detectedAt    DateTime               @default(now())
+
+  hodConfirmedById Int?
+  hodConfirmedBy   Employee? @relation("RelativeConflictHodConfirmedBy", fields: [hodConfirmedById], references: [id])
+  hodConfirmedAt   DateTime?
+  hrConfirmedById  Int?
+  hrConfirmedBy    Employee? @relation("RelativeConflictHrConfirmedBy", fields: [hrConfirmedById], references: [id])
+  hrConfirmedAt    DateTime?
+
+  // RESOLVED_TRANSFER only
+  transferredEmployeeId       Int?
+  transferredEmployee         Employee? @relation("RelativeConflictTransferred", fields: [transferredEmployeeId], references: [id])
+  // ACCEPTED_EXCEPTION only: HR/HOD's written reason for allowing it to stand.
+  exceptionReason             String?
+  // A fixed statement (never free text — see services/relatives.ts), written once resolved either way.
+  discriminationFreeStatement String?
+  resolvedAt                  DateTime?
+
+  @@index([employeeAId])
+  @@index([employeeBId])
 }
 
 // ---------- Loan / Salary Advance Policy (effective 5 October 2026) ----------
@@ -1772,6 +1888,9 @@ model JobApplication {
   candidateName     String? // external candidate, added by HR
   candidateEmail    String?
   candidatePhone    String?
+  // Code of Conduct §19: who referred this candidate, if anyone — not the same as a declared relative.
+  referredById      Int?
+  referredBy        Employee?           @relation("ApplicationReferredBy", fields: [referredById], references: [id])
   note              String?
   cvPath            String?
   cvName            String?

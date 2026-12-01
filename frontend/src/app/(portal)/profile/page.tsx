@@ -7,6 +7,7 @@ import { patch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/auth";
 import { QualificationCard } from "@/components/QualificationCard";
 import { InternshipCard } from "@/components/InternshipCard";
+import { RelativesCard } from "@/components/RelativesCard";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
@@ -96,6 +97,8 @@ export default function ProfilePage() {
       <InternshipCard emp={data} canAct={false} />
 
       <QualificationCard employeeId={data.id} canAct={false} />
+
+      <RelativesCard employeeId={data.id} isSelf canAct={false} />
 
       <Card title="Personal, bank and salary (view only)">
         <dl className="grid gap-4 sm:grid-cols-2">

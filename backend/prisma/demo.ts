@@ -404,6 +404,26 @@ async function seed() {
       requirements: "2 years of digital marketing; hands-on Google Ads and Meta Ads; good written English.",
     });
     await (await as("kashif"))("POST", `/hiring/jobs/${reqn.id}/apply`, { note: "I have run our support team's social channels for a year and completed the Google Ads certification." });
+
+    // Relatives (Code of Conduct §19): Saif Munir Qureshi declares his uncle Imran (the CEO) — an indirect
+    // reporting-line conflict (§19a), since Hamza, Saif's manager, reports to Imran. Hamza (the relevant Head
+    // of Department) and Ayesha (Head HR) agree an accepted exception. Qaiser Javed separately declares her
+    // cousin Sara Javed — different departments, no reporting line between them, so no conflict is raised.
+    const aliDeclaration = await (await as("ali"))<{ id: number; conflictsOpened: number }>("POST", "/relatives", {
+      relativeName: "Imran Qureshi", relationship: "UNCLE_OR_AUNT", relativeEmployeeId: id.imran,
+    });
+    const aliConflict = await prisma.relativeConflict.findFirstOrThrow({ where: { declarationId: aliDeclaration.id } });
+    await (await as("hamza"))("POST", `/relatives/conflicts/${aliConflict.id}/decide`, {
+      outcome: "EXCEPTION",
+      exceptionReason: "Saif's day-to-day work, tasks and appraisals are handled entirely by his engineering manager; Imran has no involvement in his pay or performance reviews.",
+    });
+    await (await as("ayesha"))("POST", `/relatives/conflicts/${aliConflict.id}/confirm`);
+    await (await as("nida"))("POST", "/relatives", { relativeName: "Sara Javed", relationship: "COUSIN", relativeEmployeeId: id.sara });
+
+    // HR has collected Bilal's declaration by other means; Maryam has confirmed on her own profile that she
+    // has no relatives at EHB. Everyone else still sees the "declare or confirm" prompt on their profile.
+    await hr("POST", `/relatives/collected/${id.bilal}`);
+    await (await as("maryam"))("POST", "/relatives/confirm-none");
   } finally {
     server.close();
   }

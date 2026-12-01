@@ -24,6 +24,7 @@ const GROUPS: { title: string; prefixes: string[] }[] = [
   { title: "Assets", prefixes: ["assets."] },
   { title: "Activity monitoring", prefixes: ["activity."] },
   { title: "Tasks", prefixes: ["tasks."] },
+  { title: "Relatives", prefixes: ["relatives."] },
 ];
 
 function SettingsForm({ settings, onSaved }: { settings: Setting[]; onSaved: () => void }) {

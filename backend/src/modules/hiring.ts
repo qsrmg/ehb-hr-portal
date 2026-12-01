@@ -14,6 +14,7 @@ import {
   hiringRules, internalOpen, internshipConversionProblem, moveInternally, notifyApplicant, requisitionChain, ROUTE_LABELS, routeFor,
   SHORTLIST_STAGES, STAGE_LABELS, STATUS_LABELS,
 } from "../services/hiring.js";
+import { relativeMatchesFor } from "../services/relatives.js";
 import type { ApplicationStage, Prisma } from "../generated/prisma/client.js";
 
 // Manpower Requisition and internal jobs. Requisitions go through the approval engine (three routes); HR posts
@@ -93,6 +94,7 @@ const requisitionInclude = {
       employee: { select: { id: true, fullName: true, code: true, designation: true, department: { select: { name: true } }, managerId: true } },
       events: { orderBy: { createdAt: "asc" }, include: { by: { select: { fullName: true } } } },
       feedback: { orderBy: { createdAt: "asc" }, include: { author: { select: { fullName: true } } } },
+      referredBy: { select: { fullName: true } },
     },
   },
 } satisfies Prisma.RequisitionInclude;
@@ -145,7 +147,7 @@ async function present(r: Full, user: AuthUser) {
       ? { scope: r.scope, description: r.description, requirements: r.requirements, postedAt: r.postedAt, by: r.postedBy?.fullName ?? null, externalFrom: r.externalFrom ? ymd(r.externalFrom) : null, closingDate: r.closingDate ? ymd(r.closingDate) : null }
       : null,
     closed: r.closedAt ? { at: r.closedAt, by: r.closedBy?.fullName ?? null, reason: r.closedReason } : null,
-    applications: visibleApps.map((a) => ({
+    applications: await Promise.all(visibleApps.map(async (a) => ({
       id: a.id, stage: a.stage, stageLabel: STAGE_LABELS[a.stage], internal: !!a.employeeId,
       name: a.employee?.fullName ?? a.candidateName, code: a.employee?.code ?? null,
       currentRole: a.employee ? [a.employee.designation, a.employee.department?.name].filter(Boolean).join(" · ") : null,
@@ -154,7 +156,11 @@ async function present(r: Full, user: AuthUser) {
       events: v.hr ? a.events.map((e) => ({ stage: STAGE_LABELS[e.stage], note: e.note, by: e.by.fullName, at: e.createdAt })) : [],
       feedback: a.feedback.map((f) => ({ id: f.id, author: f.author.fullName, recommendation: f.recommendation, comment: f.comment, at: f.createdAt })),
       hiredEmployeeId: a.hiredEmployeeId,
-    })),
+      referredBy: a.referredBy?.fullName ?? null,
+      // Code of Conduct §19b: shown to HR and the hiring manager only — the same audience already allowed
+      // to see contact details and events above.
+      relativesDeclared: v.hr || v.hiringManager ? await relativeMatchesFor({ employeeId: a.employeeId, candidateName: a.candidateName }) : [],
+    }))),
     headcountCheck: r.status === "DRAFT" || r.status === "SUBMITTED" ? await headcountFor(r.departmentId, { id: r.id, headcount: r.headcount }) : null,
     can: {
       edit: editable,
@@ -645,6 +651,12 @@ hiringRouter.post("/applications/:id/feedback", async (req, res) => {
   if (!(v.hr || v.hiringManager) || !SHORTLIST_STAGES.includes(app.stage) || app.employeeId === user.id) {
     throw new HttpError(403, "The hiring manager and HR add feedback on shortlisted candidates");
   }
+  // Code of Conduct §19b: an employee cannot take part in interviewing their own declared relative. There is
+  // no hiring-committee roster to remove them from, so this is enforced at the one action that exists.
+  const relatives = await relativeMatchesFor({ employeeId: app.employeeId, candidateName: app.candidateName });
+  if (relatives.some((r) => r.exact && r.employeeId === user.id)) {
+    throw new HttpError(403, "You have declared this candidate as a relative and cannot give interview feedback on them (Code of Conduct §19b)");
+  }
   await prisma.interviewFeedback.create({ data: { applicationId: app.id, authorId: user.id, recommendation: input.recommendation, comment: input.comment } });
   res.status(201).json({ ok: true });
 });
@@ -653,7 +665,15 @@ hiringRouter.post("/applications/:id/feedback", async (req, res) => {
 hiringRouter.post("/requisitions/:id/candidates", requireRole("HR"), hiringUpload.single("cv"), async (req, res) => {
   const user = currentUser(req);
   try {
-    const input = parse(z.object({ name: text("Give the candidate's name"), email: z.string().trim().email("Enter a valid email").optional().or(z.literal("").transform(() => undefined)), phone: optText, note: optText }), req.body);
+    const input = parse(
+      z.object({
+        name: text("Give the candidate's name"), email: z.string().trim().email("Enter a valid email").optional().or(z.literal("").transform(() => undefined)),
+        phone: optText, note: optText,
+        // Code of Conduct §19: who referred this candidate, if anyone — separate from a declared relative.
+        referredById: z.coerce.number().int().optional(),
+      }),
+      req.body,
+    );
     const { r } = await loadFor(Number(req.params.id), user);
     if (!externalOpen(r)) {
       throw new HttpError(400, r.scope === "INTERNAL" ? "This position is internal only" : r.externalFrom ? `External candidates can be added from ${ymd(r.externalFrom)}` : "This position is not open");
@@ -661,6 +681,7 @@ hiringRouter.post("/requisitions/:id/candidates", requireRole("HR"), hiringUploa
     const app = await prisma.jobApplication.create({
       data: {
         requisitionId: r.id, candidateName: input.name, candidateEmail: input.email ?? null, candidatePhone: input.phone, note: input.note,
+        referredById: input.referredById ?? null,
         ...(req.file ? { cvPath: relativeUploadPath(req.file.path), cvName: req.file.originalname } : {}),
       },
     });

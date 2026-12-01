@@ -16,6 +16,8 @@ type App = {
   events: { stage: string; note: string | null; by: string; at: string }[];
   feedback: { id: number; author: string; recommendation: string; comment: string; at: string }[];
   hiredEmployeeId: number | null;
+  referredBy: string | null;
+  relativesDeclared: { employeeId: number; fullName: string; exact: boolean }[];
 };
 type Requisition = {
   id: number; status: string; statusLabel: string; title: string; grade: string | null; headcount: number; hired: number; employmentType: string;
@@ -87,11 +89,12 @@ function PostForm({ r, onDone }: { r: Requisition; onDone: () => Promise<void> }
 }
 
 function AddCandidate({ r, onDone }: { r: Requisition; onDone: () => Promise<void> }) {
-  const [f, setF] = useState({ name: "", email: "", phone: "", note: "" });
+  const [f, setF] = useState({ name: "", email: "", phone: "", note: "", referredById: "" });
   const [cv, setCv] = useState<File | null>(null);
   const [open, setOpen] = useState(false);
+  const { data: people } = useApi<{ id: number; fullName: string; code: string }[]>(open ? "/employees" : null);
   const { busy, error, run } = useAction(onDone);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>Add external candidate</Button>;
   return (
     <Card title="Add an external candidate">
@@ -103,6 +106,12 @@ function AddCandidate({ r, onDone }: { r: Requisition; onDone: () => Promise<voi
           <Field label="Phone"><Input value={f.phone} onChange={set("phone")} /></Field>
         </div>
         <Field label="Note"><Textarea value={f.note} onChange={set("note")} /></Field>
+        <Field label="Referred by (optional)">
+          <Select value={f.referredById} onChange={set("referredById")}>
+            <option value="">—</option>
+            {people?.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.code})</option>)}
+          </Select>
+        </Field>
         <Field label="CV" hint="PDF or Word"><Input type="file" accept=".pdf,.doc,.docx" onChange={(e) => setCv(e.target.files?.[0] ?? null)} /></Field>
         <div className="flex gap-2">
           <Button loading={busy === "add"} onClick={() => run("add", async () => {
@@ -110,7 +119,7 @@ function AddCandidate({ r, onDone }: { r: Requisition; onDone: () => Promise<voi
             for (const [k, v] of Object.entries(f)) fd.append(k, v);
             if (cv) fd.append("cv", cv);
             await post(`/hiring/requisitions/${r.id}/candidates`, fd);
-            setF({ name: "", email: "", phone: "", note: "" });
+            setF({ name: "", email: "", phone: "", note: "", referredById: "" });
             setOpen(false);
           })}>Add candidate</Button>
           <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
@@ -186,6 +195,15 @@ function Applicant({ r, a, isHr, onDone }: { r: Requisition; a: App; isHr: boole
       {a.note && <p className="mt-2 text-sm text-slate-700">“{a.note}”</p>}
       {a.cv && <button className="mt-1 text-sm text-accent hover:underline" onClick={() => download(`/hiring/applications/${a.id}/cv`, a.cv!.name)}>CV: {a.cv.name}</button>}
       {a.managerNotifiedAt && <p className="mt-1 text-xs text-slate-500">Current manager told at shortlisting ({fmtDateTime(a.managerNotifiedAt)})</p>}
+      {a.referredBy && <p className="mt-1 text-xs text-slate-500">Referred by {a.referredBy}</p>}
+      {a.relativesDeclared.length > 0 && (
+        <div className="mt-2">
+          <Alert kind="warning">
+            Declared relative at EHB (Code of Conduct §19): {a.relativesDeclared.map((m) => m.fullName).join(", ")}.
+            {a.relativesDeclared.some((m) => m.exact) ? " That employee cannot give interview feedback on this candidate." : " Name match only — not linked to an employee record, so this may be a coincidence."}
+          </Alert>
+        </div>
+      )}
 
       {a.feedback.length > 0 && (
         <ul className="mt-3 space-y-1.5 border-t border-slate-200 pt-3 text-sm">

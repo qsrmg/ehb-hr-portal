@@ -16,6 +16,7 @@ import { closeIfFilled, externalHireContext, hiredExternally, notifyApplicant } 
 import { addProbationNote, confirmEmployee, extendProbation, probationDueCount, probationHistory, probationStatus } from "../services/probation.js";
 import { internshipHistory } from "../services/hiring.js";
 import { createQualification, listQualifications, qualificationDocument, updateQualification } from "../services/qualifications.js";
+import { rescanEmployee } from "../services/relatives.js";
 import type { Employee, Prisma } from "../generated/prisma/client.js";
 
 export const employeesRouter = Router();
@@ -297,6 +298,9 @@ employeesRouter.patch("/:id", requireRole("HR"), async (req, res) => {
   await audit(user.id, "UPDATE", "Employee", id, { changes: diff(before, data), leaveRecalculated } as Prisma.InputJsonValue);
   // Leaving while still holding company items: Admin is asked to collect them.
   if (before.status === "ACTIVE" && input.status === "INACTIVE") await employeeDeactivated(id);
+  // Code of Conduct §19: a new manager or department can create, or clear, a reporting-line or
+  // same-department conflict with a declared relative.
+  if (input.managerId !== undefined || input.departmentId !== undefined) await rescanEmployee(id);
   res.json({ ...present(updated, user), leaveRecalculated });
 });
 

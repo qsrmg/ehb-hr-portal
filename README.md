@@ -174,6 +174,21 @@ Sidebar: *Jobs and hiring*.
   - The position closes when every place is filled, and the remaining applicants are told. HR can also close it with a reason.
 - **Employee record:** two new HR fields, *Grade* and *In current role since*.
 
+## Employment of Relatives (Code of Conduct §19)
+
+Sidebar: HR Admin → *Relatives* (HR and Management); the declaration itself lives on *My profile* and on an employee's record in *Employees*.
+
+- **Declaring a relative:** an employee declares a relative — name, relationship (parent, grandparent, in-law, spouse or domestic partner, cousin, child, grandchild, sibling, uncle or aunt, niece or nephew, stepparent, stepchild, adopted child, or other), the relative's own employee record if they work at EHB, department, and notes. An employee can add or edit their own declarations; HR can add or edit any. A declaration is shown once — from either side — regardless of who it is viewed from.
+- **The profile prompt:** an employee who has neither declared a relative nor confirmed they have none sees a prompt on their profile (nothing is blocked — login, leave, attendance and everything else works as normal). HR can instead mark the declaration "collected" on the employee record (it was gathered by some other means at joining), which clears the prompt without the employee confirming anything themselves.
+- **Automatic conflict detection**, whenever a declared relative is also a registered employee:
+  - **Reporting-line conflict (§19a):** one is the other's Line Manager or Head of Department, directly or anywhere up the management chain.
+  - **Same-department conflict (§19c):** a relative joined the same department after the other was already there (two people who joined on the same day, or with no department, are not flagged).
+- **Resolving a conflict:** the *Relatives* page shows every conflict with a status (Open, Resolved by transfer, Accepted exception). The relevant Head of Department and Head HR each confirm the resolution independently — one proposes an outcome (transfer, naming who moves, or an accepted exception with a written reason), the other confirms it; both must agree before it is recorded. The portal never moves anyone — HR carries out an agreed transfer in the normal way. Every resolution carries a fixed statement that the decision was made without regard to gender, job level or designation.
+- **Privacy:** a declaration and its conflict detail are visible to the declaring employee, HR, Management, and the relevant Head of Department. A Line Manager who is not the Head of Department sees only that a conflict exists on their team, never who is involved or why, unless they are one of the two people themselves. HR opening another employee's declarations is recorded in the audit log.
+- **Hiring (§19b):** on a requisition, a candidate who is a declared relative of an existing employee is flagged to HR and the hiring manager. If the candidate is linked to that employee's record (an internal applicant, or an external one HR has matched), that employee cannot submit interview feedback on them — a hard block. A name-only match (an external candidate not linked to any employee) is shown as a warning only, never a block, since names can coincide. The hiring module has no separate "panel" to remove someone from; this is enforced at the one action that exists. A candidate can also be marked *Referred by* a named employee — separate from being a declared relative.
+- **Settings:** `relatives.reminderEnabled` (off by default) sends a daily reminder to anyone who has not yet declared a relative or confirmed they have none.
+- **Not built:** the general Conflict of Interest declaration (Code of Conduct §8/§13) — see `DECISIONS.md`.
+
 ## Employment Eligibility Policy — qualification records (slice 1)
 
 From the approved Employment Eligibility Policy (effective 5 October 2026). This slice is data capture only — no
@@ -273,3 +288,4 @@ Carry forward runs automatically at 00:05 on 1 January (Pakistan time) through t
 - Leave quotas follow the Leave & Attendance Policy (see above); maternity/paternity days still need checking against the federal Maternity and Paternity Leave Act before go-live. HR can edit any of them under *Leave Types & Quotas*.
 - Biometric export format: the import accepts a daily sheet (ID, Date, Check In, Check Out) or a raw punch log (ID, Date/Time).
 - Only fixed-date public holidays are seeded. HR adds Eid and other moon-sighted holidays.
+- The general Conflict of Interest declaration (Code of Conduct §8/§13) is not built — no such policy or form exists yet to build it against. See `DECISIONS.md`.

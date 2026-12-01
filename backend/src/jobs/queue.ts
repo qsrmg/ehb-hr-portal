@@ -8,6 +8,7 @@ import { notifyProbationDue } from "../services/probation.js";
 import { notifyAssetVerificationDue } from "../services/assets.js";
 import { cleanupOldActivity } from "../services/activity.js";
 import { sendOverdueDigest } from "../services/tasks.js";
+import { notifyRelativesDeclarationDue } from "../services/relatives.js";
 
 // Background jobs run on pg-boss, which keeps its queue in the same PostgreSQL database (schema "pgboss").
 const EMAIL_QUEUE = "email";
@@ -18,6 +19,7 @@ const PROBATION_DUE_QUEUE = "probation-due";
 const ASSET_VERIFICATION_QUEUE = "asset-verification-due";
 const ACTIVITY_CLEANUP_QUEUE = "activity-cleanup";
 const TASKS_OVERDUE_DIGEST_QUEUE = "tasks-overdue-digest";
+const RELATIVES_DECLARATION_DUE_QUEUE = "relatives-declaration-due";
 /** 00:05 on 1 January, company time. */
 export const CARRY_FORWARD_CRON = "5 0 1 1 *";
 
@@ -101,6 +103,15 @@ export async function startQueue(opts: QueueOptions = {}) {
     await instance.work(TASKS_OVERDUE_DIGEST_QUEUE, async () => {
       const count = await sendOverdueDigest();
       if (count) console.log(`[tasks] overdue digest sent to ${count} assignee(s)`);
+    });
+
+    // Daily, off by default (relatives.reminderEnabled): nudges employees who have not yet declared a
+    // relative or confirmed they have none (Code of Conduct §19).
+    await instance.createQueue(RELATIVES_DECLARATION_DUE_QUEUE, { retryLimit: 3, retryDelay: 300 });
+    await instance.schedule(RELATIVES_DECLARATION_DUE_QUEUE, "25 0 * * *", null, { tz: env.APP_TIMEZONE, missed: "once" });
+    await instance.work(RELATIVES_DECLARATION_DUE_QUEUE, async () => {
+      const count = await notifyRelativesDeclarationDue();
+      if (count) console.log(`[relatives] declaration reminder sent to ${count} employee(s)`);
     });
   }
   boss = instance;
