@@ -9,23 +9,24 @@ import { OrbitScene3D, type OrbitNodeDef } from "@/components/orbit/OrbitScene3D
 import { PreviewCards } from "@/components/login-scenes/PreviewCards";
 import { useAuth } from "@/lib/auth";
 
-// Sign-in page: a dark, immersive EHB story on the left (logo, 3D hub-and-orbit illustration, feature
-// columns), a frosted-glass sign-in card on the right (stacked, card first, on phones).
+// Sign-in page: a light, immersive EHB story on the left (logo, 3D hub-and-orbit illustration, feature
+// columns), a sign-in card on the right (stacked, card first, on phones) — the same light EHB theme as the
+// landing page and signed-in portal.
 // Uses the existing login (POST /auth/login) and shows the server's error messages unchanged.
 
-/** The full-screen dark backdrop: a deep navy-to-blue gradient, soft light blobs, a warm glow top-right and
- * bottom-right, and flowing wave shapes along the bottom — CSS/SVG only, no new dependencies. */
-function DarkHeroBackdrop() {
+/** The full-screen light backdrop: a soft sky-blue-to-white gradient, gentle colour blobs, and flowing wave
+ * shapes along the bottom — CSS/SVG only, no new dependencies. */
+function LightHeroBackdrop() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-gradient-to-br from-[#0b1b4d] via-[#1e40af] to-[#3b82f6]">
-      <div className="anim-drift will-change-transform absolute -left-32 top-1/4 h-[460px] w-[460px] rounded-full bg-sky-300/15 blur-3xl" />
-      <div className="anim-drift-2 will-change-transform absolute left-1/4 -top-32 h-[380px] w-[380px] rounded-full bg-blue-300/15 blur-3xl" />
-      <div className="absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-amber-400/25 blur-[100px]" />
-      <div className="absolute -right-16 bottom-0 h-[360px] w-[360px] rounded-full bg-amber-400/20 blur-[100px]" />
-      <div className="absolute inset-0 opacity-[.04] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:64px_64px] [mask-image:radial-gradient(75%_70%_at_50%_35%,#000,transparent)]" />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-gradient-to-br from-sky-50 via-white to-blue-50">
+      <div className="anim-drift will-change-transform absolute -left-32 top-1/4 h-[460px] w-[460px] rounded-full bg-primary/10 blur-3xl" />
+      <div className="anim-drift-2 will-change-transform absolute left-1/4 -top-32 h-[380px] w-[380px] rounded-full bg-blue-200/30 blur-3xl" />
+      <div className="absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-amber-200/35 blur-[100px]" />
+      <div className="absolute -right-16 bottom-0 h-[360px] w-[360px] rounded-full bg-amber-200/30 blur-[100px]" />
+      <div className="absolute inset-0 opacity-[.035] [background-image:linear-gradient(#0f172a_1px,transparent_1px),linear-gradient(90deg,#0f172a_1px,transparent_1px)] [background-size:64px_64px] [mask-image:radial-gradient(75%_70%_at_50%_35%,#000,transparent)]" />
       <svg aria-hidden="true" viewBox="0 0 1440 220" preserveAspectRatio="none" className="absolute bottom-0 left-0 h-[160px] w-full sm:h-[220px]">
-        <path d="M0,120 C240,180 480,60 720,100 C960,140 1200,40 1440,90 L1440,220 L0,220 Z" fill="rgba(255,255,255,0.05)" />
-        <path d="M0,160 C300,100 600,210 900,150 C1100,110 1300,190 1440,150 L1440,220 L0,220 Z" fill="rgba(255,255,255,0.07)" />
+        <path d="M0,120 C240,180 480,60 720,100 C960,140 1200,40 1440,90 L1440,220 L0,220 Z" fill="rgba(37,99,235,0.05)" />
+        <path d="M0,160 C300,100 600,210 900,150 C1100,110 1300,190 1440,150 L1440,220 L0,220 Z" fill="rgba(37,99,235,0.07)" />
       </svg>
     </div>
   );
@@ -121,12 +122,12 @@ export default function LoginPage() {
   const icon = "pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 transition-colors duration-200 peer-focus:text-primary";
 
   return (
-    // `bg-[#0b1b4d]` here is a real background-colour under DarkHeroBackdrop's gradient image: invisible
-    // (the gradient fully covers it), but it gives automated contrast checks — which only see
-    // `background-color`, not `background-image` — a real dark colour to find on this ancestor instead of
-    // seeing through to the page's own light `body` background several levels up.
-    <div className={`relative flex min-h-full flex-1 flex-col bg-[#0b1b4d] font-display transition-opacity duration-300 ${success ? "opacity-0" : "opacity-100"}`}>
-      <DarkHeroBackdrop />
+    // `bg-white` here is a real background-colour under LightHeroBackdrop's gradient image: invisible (the
+    // gradient fully covers it), but it gives automated contrast checks — which only see
+    // `background-color`, not `background-image` — a real opaque colour to find on this ancestor, the same
+    // technique the previous dark version used, now with the light theme's own background.
+    <div className={`relative flex min-h-full flex-1 flex-col bg-white font-display transition-opacity duration-300 ${success ? "opacity-0" : "opacity-100"}`}>
+      <LightHeroBackdrop />
 
       {/* Everything below (top bar + the two-column story/form layout) shares one centered, max-1440px
           container with identical left/right padding, so the "Back to home" link gets the same right
@@ -135,11 +136,11 @@ export default function LoginPage() {
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 sm:px-10 lg:px-14">
         {/* Shared top bar: logo (always first, mobile and desktop) and a way back to the landing page. */}
         <div className="anim-fade-up flex items-center justify-between gap-4 py-6 lg:py-10">
-          <Link href="/" aria-label="EHB HR Self-Service Portal home" className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sun">
+          <Link href="/" aria-label="EHB HR Self-Service Portal home" className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
             {/* eslint-disable-next-line @next/next/no-img-element -- a local SVG, no chip/card */}
-            <img src="/brand/ehb-hr-logo-white.svg" alt="EHB HR Self-Service Portal" className="h-auto w-40 sm:w-[220px]" />
+            <img src="/brand/ehb-hr-logo.svg" alt="EHB HR Self-Service Portal" className="h-auto w-40 sm:w-[220px]" />
           </Link>
-          <Link href="/" className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold text-blue-100/80 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-sun">
+          <Link href="/" className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold text-slate-600 transition-colors hover:text-ink-950 focus-visible:outline-2 focus-visible:outline-primary">
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" /> Back to home
           </Link>
         </div>
@@ -156,19 +157,18 @@ export default function LoginPage() {
                 nodes={ORBIT_NODES}
                 hubTitle="EHB"
                 hubSubtitle="HR WORKSPACE"
-                dark
                 className="h-[clamp(300px,31vw,480px)] w-full"
               />
             </div>
             <div className="hidden min-[480px]:block">
               <PreviewCards />
             </div>
-            <div className="grid w-full max-w-2xl grid-cols-1 divide-y divide-white/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="grid w-full max-w-2xl grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               {FEATURES.map(({ icon: Icon, title, hint }) => (
                 <div key={title} className="flex flex-col items-center gap-1.5 px-4 py-4 text-center first:pt-0 sm:py-0">
-                  <Icon className="h-5 w-5 text-sun" aria-hidden="true" />
-                  <p className="text-sm font-bold text-white">{title}</p>
-                  <p className="text-xs text-blue-100/75">{hint}</p>
+                  <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <p className="text-sm font-bold text-ink-950">{title}</p>
+                  <p className="text-xs text-slate-500">{hint}</p>
                 </div>
               ))}
             </div>
@@ -182,7 +182,7 @@ export default function LoginPage() {
               onSubmit={submit}
               noValidate
               aria-describedby={error ? "login-error" : undefined}
-              className="overflow-hidden rounded-[32px] bg-white/85 p-6 text-ink-950 shadow-[0_40px_90px_-30px_rgba(5,12,40,.55)] ring-1 ring-white/60 backdrop-blur-xl motion-safe:transition-[transform,box-shadow] motion-safe:duration-300 motion-safe:focus-within:-translate-y-1 motion-safe:focus-within:shadow-[0_50px_110px_-30px_rgba(5,12,40,.6)] sm:p-9"
+              className="overflow-hidden rounded-[32px] bg-white/90 p-6 text-ink-950 shadow-[0_40px_90px_-30px_rgba(16,31,58,.3)] ring-1 ring-slate-900/5 backdrop-blur-xl motion-safe:transition-[transform,box-shadow] motion-safe:duration-300 motion-safe:focus-within:-translate-y-1 motion-safe:focus-within:shadow-[0_50px_110px_-30px_rgba(16,31,58,.35)] sm:p-9"
             >
               <span className="block h-1.5 w-12 rounded-full bg-sun" aria-hidden="true" />
               <h2 className="mt-5 text-3xl font-extrabold tracking-tight">Welcome back</h2>

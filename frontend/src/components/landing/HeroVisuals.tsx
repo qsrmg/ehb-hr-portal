@@ -8,10 +8,10 @@ import { CountUp, Reveal } from "./motion";
 export function HeroBackground() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="anim-drift absolute -inset-[15%] bg-[radial-gradient(38%_42%_at_72%_32%,rgba(37,99,235,.34),transparent_70%),radial-gradient(30%_35%_at_18%_80%,rgba(37,99,235,.16),transparent_70%)]" />
+      <div className="anim-drift absolute -inset-[15%] bg-[radial-gradient(38%_42%_at_72%_32%,rgba(37,99,235,.14),transparent_70%),radial-gradient(30%_35%_at_18%_80%,rgba(37,99,235,.08),transparent_70%)]" />
       <div className="absolute inset-0 opacity-[.07] [background-image:linear-gradient(#9fb0cc_1px,transparent_1px),linear-gradient(90deg,#9fb0cc_1px,transparent_1px)] [background-size:64px_64px] [mask-image:radial-gradient(75%_70%_at_50%_40%,#000,transparent)]" />
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMid slice" fill="none">
-        <g stroke="#9fb0cc" strokeOpacity=".22" strokeWidth="1" className="anim-dash">
+        <g stroke="#9fb0cc" strokeOpacity=".3" strokeWidth="1" className="anim-dash">
           <path d="M-20 240 L310 150 L520 300 L760 210" />
           <path d="M1460 120 L1180 250 L1300 470 L1040 610" />
           <path d="M140 760 L420 560 L640 690" />
@@ -20,7 +20,7 @@ export function HeroBackground() {
           <circle key={i} cx={cx} cy={cy} r="3" fill="#f5b700" className="anim-glint" style={{ "--i": i, transformOrigin: `${cx}px ${cy}px` } as React.CSSProperties} />
         ))}
       </svg>
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-ink-950" />
+      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-mist" />
     </div>
   );
 }
@@ -46,7 +46,7 @@ export function DashboardPreview() {
         </div>
 
         {/* Window */}
-        <div className="relative rounded-[22px] bg-gradient-to-b from-white/25 to-white/5 p-px shadow-[0_40px_100px_-30px_rgba(0,0,0,.85)]">
+        <div className="relative rounded-[22px] bg-gradient-to-b from-slate-200 to-slate-100 p-px shadow-[0_40px_100px_-30px_rgba(16,31,58,.35)]">
           <div className="rounded-[21px] bg-mist p-4 text-ink-950">
             <div className="mb-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">

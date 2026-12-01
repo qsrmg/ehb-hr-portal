@@ -12,7 +12,9 @@ import { DashboardPreview, HeroBackground } from "@/components/landing/HeroVisua
 import { CountUp, Reveal } from "@/components/landing/motion";
 
 // Public landing page. Signed-in users are sent straight to their dashboard.
-// Layout: full-bleed navy bands alternating deep navy and midnight blue, content 80rem wide, cards on a lighter navy.
+// Layout: full-bleed white/soft-grey bands, content 80rem wide, cards on white with a thin border —
+// the same light EHB theme as the signed-in portal (see globals.css: ink-950/charcoal for headings,
+// slate-600/dim for body text, mist for alternating section bands, primary for the brand blue).
 
 const FEATURES: { icon: LucideIcon; title: string; text: React.ReactNode }[] = [
   { icon: LayoutDashboard, title: "Employee Dashboard", text: "Today's in-time, monthly attendance, leave balances and pending tasks on one screen." },
@@ -24,7 +26,7 @@ const FEATURES: { icon: LucideIcon; title: string; text: React.ReactNode }[] = [
   { icon: Workflow, title: "Approval Workflow", text: "Every request moves to the right approver in turn, and every step is recorded." },
   { icon: UserRound, title: "Employee Profile", text: "Update your own contact details. HR manages job, department, manager and salary fields." },
   { icon: Bell, title: "Notifications", text: "An email at each step, plus reminders to approvers every 3 hours during office hours." },
-  { icon: LifeBuoy, title: "HR Support", text: <>Questions about your records, policies or sign-in? Reach HR at <a href={`mailto:${HR_EMAIL}`} className="font-semibold text-white underline-offset-2 hover:underline">{HR_EMAIL}</a>.</> },
+  { icon: LifeBuoy, title: "HR Support", text: <>Questions about your records, policies or sign-in? Reach HR at <a href={`mailto:${HR_EMAIL}`} className="font-semibold text-ink-950 underline-offset-2 hover:underline">{HR_EMAIL}</a>.</> },
 ];
 
 const STEPS = [
@@ -69,7 +71,7 @@ const SECURITY: { icon: LucideIcon; title: string; text: string }[] = [
 
 const PHASES = [
   { phase: "Phase 1", when: "Built", built: true, items: ["Login and dashboard", "Employee profiles", "Attendance", "Attendance Update", "Leave", "Pay slip and tax statement", "Policies and HR documents"] },
-  { phase: "Phase 2", when: "Built", built: true, items: ["Letter Request", "Expense Claim", "Travel", "Resignation and exit clearance", "Performance (BSC)", "My Inventory (assets)", "Manpower Requisition and internal jobs"] },
+  { phase: "Phase 2", when: "Built", built: true, items: ["Letter Request", "Expense Claim", "Travel", "Resignation and exit clearance", "Performance (BSC)", "My Inventory (assets)", "Manpower Requisition and internal jobs", "Loan / Salary Advance"] },
   { phase: "Phase 3", when: "Next", built: false, items: ["PF statement and withdrawal", "Training request", "Visiting card"] },
 ];
 
@@ -84,7 +86,7 @@ const container = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <p className="inline-flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.2em] text-sun">
+    <p className="inline-flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.2em] text-primary">
       <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
         <span className="anim-glint absolute inset-0 rounded-full bg-sun" />
         <span className="relative h-1.5 w-1.5 rounded-full bg-sun" />
@@ -98,8 +100,8 @@ function SectionHead({ eyebrow, title, text, id }: { eyebrow: string; title: Rea
   return (
     <Reveal className="max-w-2xl">
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 id={id} className="mt-4 text-balance text-[2rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-[2.75rem]">{title}</h2>
-      {text && <p className="mt-4 text-pretty text-base leading-relaxed text-haze sm:text-lg">{text}</p>}
+      <h2 id={id} className="mt-4 text-balance text-[2rem] font-extrabold leading-[1.1] tracking-tight text-ink-950 sm:text-[2.75rem]">{title}</h2>
+      {text && <p className="mt-4 text-pretty text-base leading-relaxed text-slate-600 sm:text-lg">{text}</p>}
     </Reveal>
   );
 }
@@ -108,13 +110,13 @@ function IconCard({ icon: Icon, title, text, index }: { icon: LucideIcon; title:
   return (
     <Reveal
       index={index % 4}
-      className="group relative h-full rounded-2xl border border-white/[.07] bg-gradient-to-b from-ink-800/90 to-ink-900/70 p-6 transition duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_24px_50px_-28px_rgba(37,99,235,.65)]"
+      className="group relative h-full rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,31,58,.04),0_10px_24px_-16px_rgba(16,31,58,.15)] transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_24px_50px_-28px_rgba(37,99,235,.35)]"
     >
-      <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-[#93b4ff] ring-1 ring-inset ring-primary/25 transition duration-300 group-hover:bg-primary group-hover:text-white group-hover:ring-primary">
+      <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20 transition duration-300 group-hover:bg-primary group-hover:text-white group-hover:ring-primary">
         <Icon className="h-5 w-5 transition-transform duration-300 group-hover:scale-110" aria-hidden="true" />
       </span>
-      <h3 className="mt-5 text-base font-bold text-white">{title}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-haze">{text}</p>
+      <h3 className="mt-5 text-base font-bold text-ink-950">{title}</h3>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600">{text}</p>
     </Reveal>
   );
 }
@@ -123,10 +125,10 @@ function PrimaryCta({ tone = "blue" }: { tone?: "blue" | "yellow" }) {
   return (
     <Link
       href="/login"
-      className={`group inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun ${
+      className={`group inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         tone === "blue"
-          ? "bg-primary text-white shadow-[0_14px_34px_-12px_rgba(37,99,235,.95)] hover:bg-primary-hover hover:shadow-[0_18px_40px_-12px_rgba(37,99,235,1)]"
-          : "bg-sun text-ink-950 shadow-[0_14px_34px_-14px_rgba(245,183,0,.8)] hover:brightness-105"
+          ? "bg-primary text-white shadow-[0_14px_34px_-12px_rgba(37,99,235,.65)] hover:bg-primary-hover hover:shadow-[0_18px_40px_-12px_rgba(37,99,235,.75)]"
+          : "bg-sun text-ink-950 shadow-[0_14px_34px_-14px_rgba(245,183,0,.6)] hover:brightness-105"
       }`}
     >
       Access HR Portal
@@ -137,7 +139,7 @@ function PrimaryCta({ tone = "blue" }: { tone?: "blue" | "yellow" }) {
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-full flex-1 flex-col overflow-x-clip bg-ink-950 font-display text-white">
+    <div className="flex min-h-full flex-1 flex-col overflow-x-clip bg-white font-display text-body">
       <RedirectIfSignedIn />
       <a href="#main" className="sr-only z-[60] rounded-md bg-sun px-3 py-2 font-bold text-ink-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <LandingHeader />
@@ -151,27 +153,27 @@ export default function LandingPage() {
               <div className="anim-fade-up" style={{ "--i": 0 } as React.CSSProperties}>
                 <Eyebrow>EHB Technologies | Human Resources</Eyebrow>
               </div>
-              <h1 className="anim-fade-up mt-6 text-balance text-[2.5rem] font-extrabold leading-[1.04] tracking-[-0.025em] sm:text-6xl xl:text-[4.1rem]" style={{ "--i": 1 } as React.CSSProperties}>
+              <h1 className="anim-fade-up mt-6 text-balance text-[2.5rem] font-extrabold leading-[1.04] tracking-[-0.025em] text-ink-950 sm:text-6xl xl:text-[4.1rem]" style={{ "--i": 1 } as React.CSSProperties}>
                 Your Entire{" "}
-                <span className="bg-gradient-to-r from-[#6f9bff] via-[#9ab8ff] to-[#c7d6ff] bg-clip-text text-transparent">HR Experience.</span>
+                <span className="bg-gradient-to-r from-primary via-[#1d4ed8] to-[#1e3a8a] bg-clip-text text-transparent">HR Experience.</span>
                 <br className="hidden sm:block" />{" "}
-                One <span className="bg-gradient-to-r from-sun to-[#ffd45c] bg-clip-text text-transparent">Intelligent Workspace.</span>
+                One <span className="bg-gradient-to-r from-ink-950 to-primary bg-clip-text text-transparent">Intelligent Workspace.</span>
               </h1>
-              <p className="anim-fade-up mt-6 max-w-lg text-pretty text-lg leading-relaxed text-haze" style={{ "--i": 2 } as React.CSSProperties}>
+              <p className="anim-fade-up mt-6 max-w-lg text-pretty text-lg leading-relaxed text-slate-600" style={{ "--i": 2 } as React.CSSProperties}>
                 Manage attendance, leave, payroll, requests, and employee documents through one secure, connected HR platform.
               </p>
               <div className="anim-fade-up mt-9 flex flex-col gap-3 sm:flex-row" style={{ "--i": 3 } as React.CSSProperties}>
                 <PrimaryCta />
                 <a
                   href="#features"
-                  className="inline-flex items-center justify-center rounded-xl border border-white/20 bg-white/[.03] px-6 py-3.5 text-sm font-bold text-white transition duration-200 hover:-translate-y-0.5 hover:border-white/40 hover:bg-white/[.07] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun"
+                  className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-ink-950 transition duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   Explore Features
                 </a>
               </div>
-              <ul className="anim-fade-up mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-haze" style={{ "--i": 4 } as React.CSSProperties} aria-label="Highlights">
+              <ul className="anim-fade-up mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600" style={{ "--i": 4 } as React.CSSProperties} aria-label="Highlights">
                 {["Secure access", "Real-time updates", "Mobile friendly"].map((t) => (
-                  <li key={t} className="inline-flex items-center gap-1.5"><CircleCheck className="h-4 w-4 text-sun" aria-hidden="true" />{t}</li>
+                  <li key={t} className="inline-flex items-center gap-1.5"><CircleCheck className="h-4 w-4 text-amber-500" aria-hidden="true" />{t}</li>
                 ))}
               </ul>
             </div>
@@ -180,12 +182,12 @@ export default function LandingPage() {
         </section>
 
         {/* Facts strip */}
-        <section aria-label="The portal in numbers" className="relative border-y border-white/[.06] bg-ink-900/60">
+        <section aria-label="The portal in numbers" className="relative border-y border-slate-200 bg-mist">
           <dl className={`${container} grid grid-cols-2 gap-y-8 py-10 lg:grid-cols-4`}>
             {FACTS.map((f, i) => (
-              <Reveal key={f.label} index={i} className="flex flex-col gap-1 border-white/[.08] px-2 sm:px-6 lg:border-l lg:first:border-l-0">
-                <dt className="order-2 text-sm leading-snug text-haze">{f.label}</dt>
-                <dd className="order-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl"><CountUp value={f.value} />{f.suffix}</dd>
+              <Reveal key={f.label} index={i} className="flex flex-col gap-1 border-slate-200 px-2 sm:px-6 lg:border-l lg:first:border-l-0">
+                <dt className="order-2 text-sm leading-snug text-slate-600">{f.label}</dt>
+                <dd className="order-1 text-3xl font-extrabold tracking-tight text-ink-950 sm:text-4xl"><CountUp value={f.value} />{f.suffix}</dd>
               </Reveal>
             ))}
           </dl>
@@ -202,8 +204,8 @@ export default function LandingPage() {
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden bg-ink-900 py-24 sm:py-28">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_60%_at_85%_0%,rgba(37,99,235,.16),transparent_70%)]" />
+        <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden bg-mist py-24 sm:py-28">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_60%_at_85%_0%,rgba(37,99,235,.08),transparent_70%)]" />
           <div className={`${container} relative`}>
             <SectionHead eyebrow="How it works" title="How EHB HR Works" text="One simple path from sign in to a tracked decision." />
             <Reveal as="ol" className="relative mt-14 grid lg:grid-cols-5 lg:gap-6">
@@ -212,45 +214,45 @@ export default function LandingPage() {
                   {/* Connector: vertical on phones and tablets, horizontal on desktop; grows when the section comes into view */}
                   {i < STEPS.length - 1 && (
                     <>
-                      <span aria-hidden="true" className="absolute bottom-0 left-[21px] top-12 w-px bg-white/10 lg:hidden">
+                      <span aria-hidden="true" className="absolute bottom-0 left-[21px] top-12 w-px bg-slate-200 lg:hidden">
                         <span className="grow-y block h-full w-full bg-gradient-to-b from-primary to-sun/80" style={{ "--d": i * 220 } as React.CSSProperties} />
                       </span>
-                      <span aria-hidden="true" className="absolute left-14 right-[-12px] top-[21px] hidden h-0.5 rounded-full bg-white/10 lg:block">
+                      <span aria-hidden="true" className="absolute left-14 right-[-12px] top-[21px] hidden h-0.5 rounded-full bg-slate-200 lg:block">
                         <span className={`grow-x block h-full rounded-full ${i < 2 ? "bg-primary" : "bg-gradient-to-r from-primary to-sun"}`} style={{ "--d": i * 220 } as React.CSSProperties} />
                       </span>
                     </>
                   )}
-                  <span className={`relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-extrabold shadow-[0_0_0_6px_var(--color-ink-900)] ${i === STEPS.length - 1 ? "bg-sun text-ink-950" : "bg-primary text-white"}`}>{i + 1}</span>
+                  <span className={`relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-extrabold shadow-[0_0_0_6px_var(--color-mist)] ${i === STEPS.length - 1 ? "bg-sun text-ink-950" : "bg-primary text-white"}`}>{i + 1}</span>
                   <div className="lg:mt-5">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-haze">Step {i + 1}</div>
-                    <h3 className="mt-1 text-lg font-bold leading-snug">{s.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-haze">{s.text}</p>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Step {i + 1}</div>
+                    <h3 className="mt-1 text-lg font-bold leading-snug text-ink-950">{s.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">{s.text}</p>
                   </div>
                 </li>
               ))}
             </Reveal>
 
-            <Reveal className="mt-16 rounded-3xl border border-white/[.07] bg-ink-800/60 p-6 sm:p-10">
+            <Reveal className="mt-16 rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,31,58,.04),0_10px_24px_-16px_rgba(16,31,58,.15)] sm:p-10">
               <div className="grid gap-8 lg:grid-cols-[1fr_1.6fr] lg:items-center">
                 <div>
-                  <h3 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">Every request follows the same path.</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-haze">All 13 request forms use one approval engine. Each request type has its own chain of approvers, but the steps never change.</p>
+                  <h3 className="text-balance text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">Every request follows the same path.</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-slate-600">All 13 request forms use one approval engine. Each request type has its own chain of approvers, but the steps never change.</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {PATH.map((p, i) => (
-                    <div key={p.title} className="rounded-2xl bg-ink-950/50 p-4 ring-1 ring-white/[.06]">
-                      <div className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-sun">Step {i + 1}</div>
-                      <div className="mt-1 font-bold">{p.title}</div>
-                      <div className="mt-0.5 text-sm text-haze">{p.text}</div>
+                    <div key={p.title} className="rounded-2xl bg-mist p-4 ring-1 ring-slate-200">
+                      <div className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">Step {i + 1}</div>
+                      <div className="mt-1 font-bold text-ink-950">{p.title}</div>
+                      <div className="mt-0.5 text-sm text-slate-600">{p.text}</div>
                     </div>
                   ))}
                 </div>
               </div>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <p className="rounded-2xl border border-white/10 px-4 py-3 text-sm text-haze"><strong className="text-white">Returned.</strong> Sent back for changes. You edit and resubmit.</p>
-                <p className="rounded-2xl border border-white/10 px-4 py-3 text-sm text-haze"><strong className="text-white">Rejected.</strong> Closed with a reason you can read.</p>
+                <p className="rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-600"><strong className="text-ink-950">Returned.</strong> Sent back for changes. You edit and resubmit.</p>
+                <p className="rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-600"><strong className="text-ink-950">Rejected.</strong> Closed with a reason you can read.</p>
               </div>
-              <p className="mt-5 text-xs leading-relaxed text-haze">Reminder emails go to the current approver every 3 hours, during office hours only (9 to 6, Monday to Friday). Every step is recorded: who approved, when, and any comment.</p>
+              <p className="mt-5 text-xs leading-relaxed text-slate-500">Reminder emails go to the current approver every 3 hours, during office hours only (9 to 6, Monday to Friday). Every step is recorded: who approved, when, and any comment.</p>
             </Reveal>
           </div>
         </section>
@@ -264,18 +266,18 @@ export default function LandingPage() {
         </section>
 
         {/* Roles */}
-        <section className="bg-ink-900 py-24 sm:py-28" aria-labelledby="roles-title">
+        <section className="bg-mist py-24 sm:py-28" aria-labelledby="roles-title">
           <div className={container}>
             <SectionHead id="roles-title" eyebrow="Who uses the portal" title="The right access for every role." text="Everyone signs in with their own account and sees only what their role allows. One person can hold more than one role." />
             <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {ROLES.map((r, i) => (
-                <Reveal key={r.title} index={i % 4} className="flex h-full flex-col rounded-2xl border border-white/[.07] bg-ink-800/70 p-6 transition duration-300 hover:-translate-y-1 hover:border-white/20">
-                  <r.icon className="h-5 w-5 text-[#93b4ff]" aria-hidden="true" />
-                  <h3 className="mt-4 font-bold">{r.title}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-haze">{r.text}</p>
-                  <p className="mt-5 flex items-start gap-2 border-t border-white/10 pt-4 text-xs leading-relaxed text-white/85">
-                    <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sun" aria-hidden="true" />
-                    <span><span className="font-bold text-sun">Access:</span> {r.access}</span>
+                <Reveal key={r.title} index={i % 4} className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,31,58,.04),0_10px_24px_-16px_rgba(16,31,58,.12)] transition duration-300 hover:-translate-y-1 hover:border-slate-300">
+                  <r.icon className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <h3 className="mt-4 font-bold text-ink-950">{r.title}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">{r.text}</p>
+                  <p className="mt-5 flex items-start gap-2 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-700">
+                    <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span><span className="font-bold text-primary">Access:</span> {r.access}</span>
                   </p>
                 </Reveal>
               ))}
@@ -299,54 +301,54 @@ export default function LandingPage() {
         </section>
 
         {/* Rollout */}
-        <section className="bg-ink-900 py-24 sm:py-28" aria-labelledby="rollout-title">
+        <section className="bg-mist py-24 sm:py-28" aria-labelledby="rollout-title">
           <div className={container}>
             <SectionHead id="rollout-title" eyebrow="Rollout" title="Three phases, daily essentials first." text="Phases 1 and 2 are built. Phase 3 is next." />
             <div className="mt-14 grid gap-4 md:grid-cols-3">
               {PHASES.map((p, i) => (
-                <Reveal key={p.phase} index={i} className={`h-full rounded-2xl border p-6 ${p.built ? "border-sun/40 bg-ink-800/80" : "border-dashed border-white/20 bg-ink-800/40"}`}>
+                <Reveal key={p.phase} index={i} className={`h-full rounded-2xl border p-6 ${p.built ? "border-sun/50 bg-white shadow-[0_1px_2px_rgba(16,31,58,.04),0_10px_24px_-16px_rgba(16,31,58,.12)]" : "border-dashed border-slate-300 bg-slate-50"}`}>
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${p.built ? "bg-sun text-ink-950" : "bg-white/10 text-white"}`}>{p.phase}</span>
-                    <span className={`inline-flex items-center gap-1 text-sm font-semibold ${p.built ? "text-emerald-300" : "text-haze"}`}>{p.built && <CircleCheck className="h-4 w-4" aria-hidden="true" />}{p.when}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${p.built ? "bg-sun text-ink-950" : "bg-slate-200 text-slate-700"}`}>{p.phase}</span>
+                    <span className={`inline-flex items-center gap-1 text-sm font-semibold ${p.built ? "text-emerald-700" : "text-slate-500"}`}>{p.built && <CircleCheck className="h-4 w-4" aria-hidden="true" />}{p.when}</span>
                   </div>
-                  <ul className="mt-5 space-y-2.5 text-sm text-white/85">
+                  <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
                     {p.items.map((it) => (
-                      <li key={it} className="flex items-start gap-2"><CircleCheck className={`mt-0.5 h-4 w-4 shrink-0 ${p.built ? "text-sun" : "text-white/30"}`} aria-hidden="true" />{it}</li>
+                      <li key={it} className="flex items-start gap-2"><CircleCheck className={`mt-0.5 h-4 w-4 shrink-0 ${p.built ? "text-amber-500" : "text-slate-300"}`} aria-hidden="true" />{it}</li>
                     ))}
                   </ul>
                 </Reveal>
               ))}
             </div>
-            <p className="mt-6 text-sm text-haze">Not offered at EHB today: Loan, Advance Salary and Award Reimbursement.</p>
+            <p className="mt-6 text-sm text-slate-500">Not offered at EHB today: Award Reimbursement.</p>
           </div>
         </section>
 
         {/* Call to action */}
         <section className="relative isolate overflow-hidden">
-          <div aria-hidden="true" className="anim-drift pointer-events-none absolute -inset-[20%] -z-10 bg-[radial-gradient(35%_60%_at_15%_50%,rgba(37,99,235,.4),transparent_70%),radial-gradient(25%_50%_at_90%_60%,rgba(245,183,0,.12),transparent_70%)]" />
+          <div aria-hidden="true" className="anim-drift pointer-events-none absolute -inset-[20%] -z-10 bg-[radial-gradient(35%_60%_at_15%_50%,rgba(37,99,235,.10),transparent_70%),radial-gradient(25%_50%_at_90%_60%,rgba(245,183,0,.08),transparent_70%)]" />
           <Reveal className={`${container} flex flex-col items-start justify-between gap-8 py-20 lg:flex-row lg:items-center`}>
             <div>
-              <h2 className="text-balance text-3xl font-extrabold tracking-tight sm:text-[2.75rem]">Ready when you are.</h2>
-              <p className="mt-3 text-lg text-haze">Sign in with your work email to see your dashboard, leave balance and pay slips.</p>
+              <h2 className="text-balance text-3xl font-extrabold tracking-tight text-ink-950 sm:text-[2.75rem]">Ready when you are.</h2>
+              <p className="mt-3 text-lg text-slate-600">Sign in with your work email to see your dashboard, leave balance and pay slips.</p>
             </div>
             <div className="text-sm">
               <PrimaryCta tone="yellow" />
-              <p className="mt-3 text-haze">Trouble signing in? Contact HR at <a className="font-semibold text-white underline-offset-2 hover:underline" href={`mailto:${HR_EMAIL}`}>{HR_EMAIL}</a></p>
+              <p className="mt-3 text-slate-600">Trouble signing in? Contact HR at <a className="font-semibold text-ink-950 underline-offset-2 hover:underline" href={`mailto:${HR_EMAIL}`}>{HR_EMAIL}</a></p>
             </div>
           </Reveal>
         </section>
       </main>
 
-      <footer className="border-t border-white/[.06] bg-ink-950">
+      <footer className="border-t border-slate-200 bg-white">
         <div className={`${container} flex flex-col gap-5 py-8 sm:flex-row sm:items-center`}>
           <div className="flex items-center gap-3">
             <Logo size="sm" />
-            <span className="text-sm text-haze">EHB Technologies · Human Resources · HR Self-Service Portal</span>
+            <span className="text-sm text-slate-600">EHB Technologies · Human Resources · HR Self-Service Portal</span>
           </div>
           <nav className="flex gap-6 text-sm font-semibold sm:ml-auto" aria-label="Footer">
-            <a href="#features" className="transition-colors hover:text-sun">Features</a>
-            <a href="#security" className="transition-colors hover:text-sun">Security</a>
-            <Link href="/login" className="transition-colors hover:text-sun">Sign In</Link>
+            <a href="#features" className="text-ink-950 transition-colors hover:text-primary">Features</a>
+            <a href="#security" className="text-ink-950 transition-colors hover:text-primary">Security</a>
+            <Link href="/login" className="text-ink-950 transition-colors hover:text-primary">Sign In</Link>
           </nav>
         </div>
       </footer>
