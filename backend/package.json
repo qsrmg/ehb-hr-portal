@@ -19,7 +19,8 @@
     "postdb:migrate": "prisma generate",
     "postdb:deploy": "prisma generate",
     "db:demo": "tsx prisma/demo.ts",
-    "db:sync-leave-types": "tsx prisma/sync-leave-types.ts"
+    "db:sync-leave-types": "tsx prisma/sync-leave-types.ts",
+    "db:bootstrap-hr": "tsx prisma/bootstrap-hr.ts"
   },
   "keywords": [],
   "author": "",

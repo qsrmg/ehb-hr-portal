@@ -8,6 +8,7 @@ healthRouter.get("/", async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: "ok", database: "connected" });
   } catch (err) {
-    res.status(503).json({ status: "degraded", database: "disconnected", error: (err as Error).message });
+    console.error("[health] database check failed:", err);
+    res.status(503).json({ status: "degraded", database: "disconnected", message: "Service unavailable" });
   }
 });

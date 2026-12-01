@@ -5,6 +5,7 @@
 // a *new* balance row gets from now on, exactly as DECISIONS.md records. Safe to run more than once.
 //
 // Run with: npm run db:sync-leave-types
+import { pathToFileURL } from "node:url";
 import { prisma } from "../src/lib/prisma.js";
 
 const updates: { code: string; name: string; data: Record<string, unknown> }[] = [
@@ -23,21 +24,25 @@ const additions: { code: string; name: string; data: Record<string, unknown> }[]
   { code: "IDDAT", name: "Iddat Leave", data: { annualQuota: 130, proRata: false, gender: "FEMALE" } }, // 4 months & 10 days
 ];
 
-async function main() {
+/** Also called directly by prisma/bootstrap-hr.ts, so a fresh production database gets the same leave types. */
+export async function syncLeaveTypes() {
+  const results = [];
   for (const { code, name, data } of [...updates, ...additions]) {
-    const result = await prisma.leaveType.upsert({
-      where: { code },
-      create: { code, name, ...data },
-      update: data,
-    });
-    console.log(`${code}: ${result.name} — synced`);
+    results.push(await prisma.leaveType.upsert({ where: { code }, create: { code, name, ...data }, update: data }));
   }
+  return results;
 }
 
-main()
-  .then(() => prisma.$disconnect())
-  .catch(async (err) => {
-    console.error(err);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+// Only run as a CLI when this file is the one invoked directly (not when imported by bootstrap-hr.ts).
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  syncLeaveTypes()
+    .then(async (results) => {
+      for (const r of results) console.log(`${r.code}: ${r.name} — synced`);
+      await prisma.$disconnect();
+    })
+    .catch(async (err) => {
+      console.error(err);
+      await prisma.$disconnect();
+      process.exit(1);
+    });
+}

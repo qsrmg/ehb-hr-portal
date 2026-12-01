@@ -412,6 +412,8 @@ async function seed() {
 }
 
 (async () => {
+  // Covers --skip-reset too: reset()'s own check (below) only guards the wipe, not this path straight into seed().
+  if (process.env.NODE_ENV === "production") throw new Error("Refusing to run db:demo against a production database (NODE_ENV=production). This script wipes data and loads demo accounts with a shared password; use db:bootstrap-hr instead.");
   if (!args.has("--skip-reset")) await reset();
   await seed();
   process.exit(0);

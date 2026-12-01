@@ -6,6 +6,7 @@ import { app } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
 import { setMailTransport } from "../src/lib/mailer.js";
 import { addDays, isWeekend, todayYmd, toDate, ymd } from "../src/lib/dates.js";
+import { resetLoginRateLimitForTests } from "../src/lib/loginRateLimit.js";
 
 export type SentEmail = { to: string; subject: string; text: string; html: string; attachments: string[] };
 
@@ -57,6 +58,9 @@ export async function resetDatabase() {
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
   // Drop jobs left over from earlier runs so they cannot deliver into this run's outbox.
   await prisma.$executeRawUnsafe(`DO $$ BEGIN IF to_regclass('pgboss.job') IS NOT NULL THEN TRUNCATE pgboss.job; END IF; END $$`);
+  // So a test file that deliberately fails logins never leaves a later, unrelated test file rate-limited
+  // (every test file shares this process — see --test-isolation=none in package.json's test script).
+  resetLoginRateLimitForTests();
 }
 
 export const PASSWORD = "Password@123";

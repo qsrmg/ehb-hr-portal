@@ -13,6 +13,10 @@ import type { Role } from "../src/generated/prisma/client.js";
 const PASSWORD = "Password@123";
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    console.error("Refusing to run db:seed against a production database (NODE_ENV=production). This script creates demo accounts with a shared password; use db:bootstrap-hr instead.");
+    process.exit(1);
+  }
   if (await prisma.employee.count()) {
     console.log("Database already has employees; skipping seed. Run `npm run db:reset` to start over.");
     return;

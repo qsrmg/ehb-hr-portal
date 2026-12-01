@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { audit } from "../lib/audit.js";
 import { HttpError } from "../middleware/error.js";
 import { currentUser, requireAuth, signToken } from "../middleware/auth.js";
+import { loginRateLimitRetryAfter, recordLoginFailure, recordLoginSuccess } from "../lib/loginRateLimit.js";
 
 export const authRouter = Router();
 
@@ -14,10 +15,18 @@ authRouter.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Enter your work email and password");
   const { email, password } = parsed.data;
+  const ip = req.ip ?? "unknown";
+  const retryAfter = loginRateLimitRetryAfter(ip, email);
+  if (retryAfter != null) {
+    const minutes = Math.ceil(retryAfter / 60);
+    throw new HttpError(429, `Too many failed sign-in attempts for this account. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`, retryAfter);
+  }
   const employee = await prisma.employee.findUnique({ where: { email } });
   if (!employee || employee.status !== "ACTIVE" || !(await bcrypt.compare(password, employee.passwordHash))) {
+    recordLoginFailure(ip, email);
     throw new HttpError(401, "Incorrect email or password");
   }
+  recordLoginSuccess(ip, email);
   await audit(employee.id, "LOGIN", "Employee", employee.id);
   res.json({ token: signToken(employee.id), mustChangePassword: employee.mustChangePassword });
 });

@@ -21,6 +21,9 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().default("EHB HR Portal <hr-portal@ehb.local>"),
+  // Login throttling (backend/src/lib/loginRateLimit.ts): failed attempts allowed per IP+email before a 429.
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().default(10),
+  LOGIN_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().default(15),
 });
 
 const parsed = envSchema.safeParse(process.env);

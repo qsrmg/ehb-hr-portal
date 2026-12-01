@@ -27,6 +27,10 @@ import { errorHandler, notFound } from "./middleware/error.js";
 
 export const app = express();
 
+// Trusts one reverse-proxy hop (e.g. Render, or any load balancer in front of this app) so req.ip reflects
+// the real client address from X-Forwarded-For — needed for the login rate limiter to key by real IP.
+app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, exposedHeaders: ["Content-Disposition"] }));
 app.use(express.json());
