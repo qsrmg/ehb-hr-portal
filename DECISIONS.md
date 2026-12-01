@@ -32,15 +32,42 @@ Tick each line and write the agreed value. Every item can be changed later in th
 | ☐ | Hours between reminders to an approver | 3 | |
 | ☐ | Biometric machine export format | Daily sheet or punch log | |
 
-**Leave** (quotas per year; pro-rated for joiners)
+**Leave** (quotas per year; pro-rated for joiners) — see also the Leave & Attendance Policy section below
 
 | ✓ | Leave type | Now | Agreed |
 |---|---|---|---|
-| ☐ | Annual Leave: quota / notice / carry forward | 14 / 3 days / 14 | |
-| ☐ | Casual Leave / Sick Leave (certificate after) | 10 / 8 (2 days) | |
+| ☐ | Annual Leave: quota / notice / carry forward / max in one go | 10 / 3 days / 14 / 5 | |
+| ☐ | Casual Leave (Employees / Contractual) / max in one go | 5 / 3 / 3 | |
+| ☐ | Sick Leave (certificate after) / max in one go | 5 (2 days) / 3 | |
 | ☐ | Leave Without Pay | No quota, HR approves, 3 days' notice | |
-| ☐ | Maternity / Paternity (check the federal Act) | 180 / 30 days | |
+| ☐ | Maternity / Paternity (check the federal Act) | 90 / 5 days | |
+| ☐ | Hajj Leave (max in one go) | No fixed quota, 20 days | |
+| ☐ | Religious Leave for Minorities | No fixed quota, HR approves the day count per request | |
+| ☐ | Iddat Leave (female employees) | 130 days | |
 | ☐ | Moon-sighted holidays (Eid, Muharram, Rabi-ul-Awal) | Not entered | |
+
+**Leave & Attendance Policy (effective 5 October 2026)**
+
+These clauses are left open, unclear or conflicting in the policy itself; each existing balance/leave record from before this change is left exactly as it was — only new allocations use the figures above.
+
+| Setting | Controls | Default | Clause left open or conflicting | Decide |
+|---|---|---|---|---|
+| `leave.internFollowsContractual` | Whether an Intern gets the Contractual-Employee quota (on) or the ordinary Employee quota (off) — the policy names only "Employees" and "Contractual Employees", never Interns | On | Not named in the policy | HR |
+| `leave.maternityPaternityMaxUses` | Lifetime cap on approved Maternity or Paternity Leave uses, counted separately per leave type | 3 | §19 reads "3 thrice" | HR |
+| `leave.paternityWindowDays` | Days after the birth within which Paternity Leave must be taken | 10 | §21 reads "fifteen (10)" — two different figures in the source | HR |
+| `leave.sickNotifyWindowHours` | Hours within which sickness must be reported (shown to employees; not enforced) | 24 | §17 | HR |
+| `leave.miscarriageDays` / `leave.stillbirthDays` / `leave.complicationDays` | Paid leave for a miscarriage / stillbirth / medical complication during Maternity Leave | 7 / 28 / 20 | §23 states these as calendar weeks/working days; read as plain day counts | HR |
+| `leave.phaseLogicEffectiveFrom` | Date from which Annual Leave's two-phase allocation and phase-end lapsing (below) is enforced | 2027-01-01 (the next phase boundary after this was built) | §1/§9 don't say when a mid-policy change like this should start | HR |
+| `overtime.startTime` / `overtime.tier2Time` / `overtime.tier1Multiplier` / `overtime.tier2Multiplier` | When overtime can be logged and the two pay multipliers | 18:00 / 19:00 / 1.0× / 1.5× | No hourly-rate or payroll formula exists in the portal; overtime is logged and approved only, never pushed to a pay slip | HR / Finance / Payroll |
+| Existing balances and past leave when a quota drops (e.g. Annual 14→10) | Left untouched; only balances created from now on use the new figures | Not transitioned | Policy doesn't say | HR |
+| Exit-time Annual Leave payout (`exit.leaveEncashment`, Resignation & Exit Policy) | Still on — the policy's blanket "Encashment: No" is read as governing the leave module's own year-end carry-forward/lapsing, not the separate exit settlement | On (unchanged) | §8 ("unused leave paid") vs. §9 ("lapses at phase end") vs. the quota table ("Encashment: No") | HR |
+| Annual Leave's own year-end carry forward (14 days, `LeaveType.carryForwardMax`) | Left switched on, so the 2026 balance still carries into 2027 as everyone expects | On (unchanged) | §9's "lapses at phase end" leaves nothing for a year-to-year carry to do, once phase logic is active | HR — clear "Carry forward max" on the Leave Types page once comfortable phase-end lapsing should fully replace it |
+| Two leave phases a year (Jan-Jun, Jul-Dec), with per-phase lapsing | **Built**, Annual Leave only (`LeaveType.phased`): half the yearly quota per phase, pro-rated for a joiner partway through one; unused days are not carried into the next phase; a single request cannot cross a phase boundary | Enforced from `leave.phaseLogicEffectiveFrom` | §3/§9 don't say whether every leave type is phased or just Annual Leave — read as Annual Leave only, since §9 names it specifically | HR |
+| Max in one go for Sick Leave | 3 (the quota table), not enforced as 2 | 3 | §16 says 2, the table says 3 | HR |
+| Hajj Leave "rest from Annual" when a request exceeds 20 days | **Built**: the first 20 days are Hajj Leave, the rest is drawn from Annual Leave (same mechanism as Casual Leave's overflow) | Auto-split | None — clause 24 states this directly | — |
+| Emergency leave during probation or notice (Advance Leave) | **Built**: an "emergency" checkbox on the leave form lets a request through during probation or an open notice period, routed to the Line Manager then the Head of Department, and may take the balance negative. A negative balance is not automatically netted against a later accrual — HR corrects it by hand (the existing balance adjustment tool) when the time comes; during notice, it is also listed as a "Emergency leave during notice period" deduction in Finance's exit settlement draft | Line Manager + HOD chain; no automatic balance netting or payroll deduction | §2/§3 say the balance is "adjusted later" and a notice-period emergency is noted "for final dues adjustment", without saying how | HR/Finance — confirm the HOD-after-Line-Manager reading (not Line-Manager-skipped), and whether the balance should instead net automatically against a future accrual |
+| Unapproved leave (absence) converted to Annual Leave, then salary | **Built** as an HR action (*Team → a team member's month → Convert to Annual Leave* on an Absent day): deducts 1 day from Annual Leave (may go negative) and notifies HR/Finance to deduct from salary — no amount is calculated, and it is never automatic | HR-triggered only; one conversion per employee per date | §4 doesn't say how "without prior approval" should be detected, so nothing flags a day as convertible on its own | HR — decide whether this should ever become automatic, and from what signal |
+| Sick Leave without a certificate, beyond 2 days | **Built**: adjusts to Annual Leave instead of being refused, and flags HR/Finance to deduct from salary once approved — no amount is calculated | Adjusted, not blocked | §16/§8 don't say how the salary deduction itself should be computed | HR/Finance |
 
 **Pay slips, expense claims and travel**
 

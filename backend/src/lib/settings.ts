@@ -12,6 +12,22 @@ export const SETTING_DEFAULTS = {
   "attendance.lateWarningCount": { value: "3", label: "Late arrivals in a month that raise a warning to HR" },
   "attendanceUpdate.maxPerMonth": { value: "3", label: "Attendance Update requests allowed per month" },
   "attendanceUpdate.windowDays": { value: "7", label: "Days after the date an Attendance Update can be requested" },
+  // Leave & Attendance Policy. "Intern" isn't named by the policy (only "Employees" and "Contractual Employees"
+  // — see DECISIONS.md); this switch decides which quota table an Intern gets, defaulting to Contractual.
+  "leave.internFollowsContractual": { value: "1", label: "Give Intern employees the Contractual Employees leave quota (off: the Employees quota)", boolean: true },
+  "leave.maternityPaternityMaxUses": { value: "3", label: "Maximum number of times Maternity or Paternity Leave may be used during service (Leave & Attendance Policy §19: \"3 thrice\", read as 3)" },
+  "leave.paternityWindowDays": { value: "10", label: "Days after the birth within which Paternity Leave must be taken (Leave & Attendance Policy §21: the source PDF itself conflicts — \"fifteen (10)\" — using 10)" },
+  "leave.sickNotifyWindowHours": { value: "24", label: "Hours within which sickness must be reported, shown to employees (Leave & Attendance Policy §17) — not enforced by the system" },
+  "leave.miscarriageDays": { value: "7", label: "Paid Maternity Leave for a miscarriage, in days (Leave & Attendance Policy §23: one week)" },
+  "leave.stillbirthDays": { value: "28", label: "Paid Maternity Leave for a stillbirth, in days (Leave & Attendance Policy §23: four weeks)" },
+  "leave.complicationDays": { value: "20", label: "Extra paid working days for a medical complication during Maternity Leave, with a medical certificate (Leave & Attendance Policy §23)" },
+  "leave.phaseLogicEffectiveFrom": { value: "2027-01-01", label: "Date from which Annual Leave's two-phase allocation and phase-end lapsing applies (Leave & Attendance Policy §1, §9); leave before this date keeps the old single yearly pool" },
+  // Overtime Policy: 6:00 PM-7:00 PM at the lower multiplier, everything from 7:00 PM at the higher one. No
+  // hourly-rate or payroll calculation is derived from these — see DECISIONS.md.
+  "overtime.startTime": { value: "18:00", label: "Overtime can be logged from this time (HH:MM)" },
+  "overtime.tier2Time": { value: "19:00", label: "Time from which the higher overtime multiplier applies (HH:MM)" },
+  "overtime.tier1Multiplier": { value: "1.0", label: "Overtime multiplier from the start time until the tier-2 time" },
+  "overtime.tier2Multiplier": { value: "1.5", label: "Overtime multiplier from the tier-2 time onward" },
   "reminders.intervalHours": { value: "3", label: "Hours between reminder emails to the current approver" },
   "office.start": { value: "09:00", label: "Office hours start (reminders are sent only in office hours)" },
   "office.end": { value: "18:00", label: "Office hours end" },

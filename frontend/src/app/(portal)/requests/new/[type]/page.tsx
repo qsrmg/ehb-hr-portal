@@ -2,7 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Card, PageHeader } from "@/components/ui";
-import { AccommodationForm, AttendanceUpdateForm, LeaveForm, LetterForm, ResignationForm, TrainingForm } from "@/components/RequestForms";
+import { AccommodationForm, AttendanceUpdateForm, LeaveForm, LetterForm, OvertimeForm, ResignationForm, TrainingForm } from "@/components/RequestForms";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { TravelForm } from "@/components/TravelForm";
 import { SettlementForm } from "@/components/SettlementForm";
@@ -19,6 +19,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   expense: { title: "Expense claim", subtitle: "Local expenses with receipts. Goes to your Line Manager, Head of Department and Finance; Finance pays it once approved." },
   training: { title: "Training request", subtitle: "Courses, workshops, conferences and certifications. Goes to your Line Manager, Head of Department and Finance." },
   "religious-accommodation": { title: "Religious accommodation request", subtitle: "Ask HR to accommodate your attire for religious reasons. Confidential: only you and HR see this." },
+  overtime: { title: "Log overtime", subtitle: "Goes to your Line Manager. Logged and approved only; no payroll amount is calculated here." },
 };
 
 export default function NewRequestPage() {
@@ -42,6 +43,7 @@ export default function NewRequestPage() {
         {type === "resignation" && <ResignationForm onDone={done} />}
         {type === "training" && <TrainingForm onDone={done} />}
         {type === "religious-accommodation" && <AccommodationForm onDone={done} />}
+        {type === "overtime" && <OvertimeForm onDone={done} />}
         {type === "settlement" && (search.get("travel") ? <SettlementForm travelRequestId={Number(search.get("travel"))} onDone={done} /> : <Alert>Open the trip and choose “Submit trip settlement”.</Alert>)}
       </Card>
     </div>

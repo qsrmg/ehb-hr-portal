@@ -96,6 +96,7 @@ The tests use a separate `hr_ms_test` database (created automatically), so your 
 - the 3-hour reminders: office hours, weekends, holidays and the interval;
 - pro-rata entitlement and Annual Leave carry forward, including the automatic run on 1 January;
 - recalculation of balances when HR changes a joining date or a quota;
+- Leave & Attendance Policy: Permanent/Contractual/Intern quotas, the per-request maximum and Casual/Hajj Leave's overflow into Annual Leave, the probation gate, 24-hour sickness notification, Maternity and Paternity Leave (the ordinary date window, the Miscarriage/Stillbirth/Complication sub-cases, the lifetime-use cap), Hajj Leave's Line Manager + HOD chain, Religious Leave for Minorities, Iddat Leave, Overtime's two pay tiers, Annual Leave's two-phase allocation and lapsing, emergency ("Advance") leave during probation and notice, Sick Leave adjusted to Annual Leave without a certificate, and converting an unapproved absence to Annual Leave;
 - resignation and exit clearance: notice periods, early release, the four clearances, the final settlement, letters, deactivation and handover;
 - performance (BSC) — these backend tests: settings, templates, cycle eligibility, goals with and without the HOD step, confidentiality, self and manager review, calibration, appeal, the cycle overview. The browser test below (e2e) separately walks through one scorecard once end to end, including the live score calculation, calibration and an appeal, but not every branch above (e.g. it never exercises the separate-HOD approval step, only the HOD-is-also-Line-Manager case);
 - hiring: who can raise requisitions, the three approval routes, Finance's budget confirmation, headcount, returned/rejected/withdrawn requisitions, posting windows, eligibility, confidentiality until shortlisting, external candidates, internal and external hires, the draft replacement.
@@ -230,12 +231,33 @@ Light-touch, behavioural: no scoring and nothing automatic. From the Employee Dr
 - **Violations are not built here:** correcting dress on the day, and any verbal counselling or written warning, stay a manual conversation between the manager and the employee. See [DECISIONS.md](DECISIONS.md) for what a future general warnings-and-counselling record would need.
 - Grooming, tattoos, hair and clothing style are not encoded in the portal; the policy is only published, acknowledged and quietly accommodated.
 
+## Leave & Attendance Policy (effective 5 October 2026)
+
+- **Quotas:** Annual 10 / Casual 5 / Sick 5 for Permanent employees; Casual is 3 for Contractual employees. Interns follow the Contractual figure by default (`leave.internFollowsContractual`, HR-editable). Existing balances and past leave are untouched — only balances created from now on use these figures.
+- **Per-request maximum:** Annual 5, Casual 3, Sick 3, Maternity 90, Paternity 5, Hajj 20 days in one request (`LeaveType.maxPerRequest`, HR-editable per type). A Casual Leave or Hajj Leave request over its maximum draws the extra days from Annual Leave instead of being refused.
+- **Two phases a year:** Annual Leave only, allocated and lapsing twice a year (January-June, July-December) from `leave.phaseLogicEffectiveFrom` (1 January 2027 by default) — unused days in one phase are not carried into the next, and a single request cannot cross the boundary.
+- **Probation and notice period:** an employee cannot take ordinary leave until probation is confirmed, or at all during an open resignation notice period — unless ticked as an emergency on the leave form, which routes it to the Line Manager then the Head of Department and may take the balance negative ("Advance Leave"); during notice, it is also listed in Finance's exit settlement draft.
+- **24-hour sickness notification:** *Leave → Notify sickness today* tells the Line Manager at once, separately from the Sick Leave request itself.
+- **Sick Leave without a certificate** beyond the 2-day threshold is adjusted to Annual Leave instead of being refused, and HR/Finance are notified to deduct the days from salary once approved (no amount is calculated).
+- **Unapproved absence:** HR can convert an Absent day to Annual Leave (*Team → a team member's month → Convert to Annual Leave*) and Finance is notified to deduct it from salary — not automatic, since the policy doesn't say how "without prior approval" should be detected.
+- **Maternity Leave (90 days):** an ordinary request must fall within 30 days before and 60 days after the expected delivery date. Miscarriage (1 week), Stillbirth (4 weeks) and a medical complication (+20 days, certificate required) are separate paid allowances outside the normal 90-day balance, each an HR-editable number of days.
+- **Paternity Leave (5 days):** must be taken within `leave.paternityWindowDays` (10 by default) of the birth.
+- **Maternity/Paternity lifetime use:** each may be used up to `leave.maternityPaternityMaxUses` (3) times during service, counted separately.
+- **Hajj Leave:** paid, up to 20 days, approved by the Line Manager and Head of Department; the rest of an over-20-day request draws from Annual Leave.
+- **Religious Leave for Minorities:** paid, no fixed quota — HR approves the day count for each request.
+- **Iddat Leave:** paid, 130 days, female employees only.
+- **Overtime:** *More requests → Log overtime*, approved by the Line Manager only. 1.0x from `overtime.startTime` (18:00) to `overtime.tier2Time` (19:00), 1.5x after — all four HR-editable settings. Logged and approved only; no hourly rate or payroll amount is calculated here.
+
+New leave types (Hajj, Religious Leave for Minorities, Iddat) and quota edits to existing types are added from *Leave Types & Quotas* (*Add a leave type*, HR only); safe to run more than once, since a repeated code is rejected rather than duplicated.
+
+See [DECISIONS.md](DECISIONS.md) for every setting's default and the clauses the policy itself leaves open or conflicting (sick leave's maximum in one go, the "3 thrice" wording, the two Paternity day-count figures, and what "Encashment: No" means for the existing exit-time payout and Annual Leave's own year-end carry forward).
+
 ## Leave year-end
 
 Carry forward runs automatically at 00:05 on 1 January (Pakistan time) through the job queue. If the server is off at that moment, it runs once when the server starts again. HR can also run it from *Leave Types & Quotas*; running it again gives the same result, so it is safe to re-run after correcting last year's leave.
 
 ## Not yet decided (placeholders)
 
-- Leave quotas, notice periods and maternity/paternity days are placeholders until *HR Portal — Final Rules v1* is signed off. HR can edit them under *Leave Types & Quotas*.
+- Leave quotas follow the Leave & Attendance Policy (see above); maternity/paternity days still need checking against the federal Maternity and Paternity Leave Act before go-live. HR can edit any of them under *Leave Types & Quotas*.
 - Biometric export format: the import accepts a daily sheet (ID, Date, Check In, Check Out) or a raw punch log (ID, Date/Time).
 - Only fixed-date public holidays are seeded. HR adds Eid and other moon-sighted holidays.

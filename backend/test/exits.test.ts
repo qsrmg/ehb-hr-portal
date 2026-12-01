@@ -155,8 +155,9 @@ describe("Resignation & exit clearance", () => {
   });
 
   test("leave and trips cannot run past the last working day", async () => {
+    // Sara is also still on probation in this fixture; both checks fire, but this test is only about the notice period.
     const r = await evaluateLeave(id.sara!, { leaveTypeId: annualLeave, startDate: day(1), endDate: day(10) });
-    assert.ok(r.errors.some((e) => /last working day/.test(e)), r.errors.join("; "));
+    assert.ok(r.errors.some((e) => /notice period/.test(e)), r.errors.join("; "));
   });
 
   test("IT / Admin cannot clear while items are outstanding; Finance waits for the other three", async () => {

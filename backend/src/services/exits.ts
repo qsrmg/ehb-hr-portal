@@ -279,6 +279,7 @@ const SETTLEMENT_KIND_LABELS = {
   NOTICE_SHORTFALL: "Notice period not served",
   LEAVE_ENCASHMENT: "Annual Leave encashment",
   EXPENSE_PAYABLE: "Approved claim not yet paid",
+  EMERGENCY_LEAVE: "Emergency leave during notice period",
   OTHER: "Other",
 } as const;
 export { SETTLEMENT_KIND_LABELS };
@@ -328,6 +329,25 @@ export async function settlementDraft(caseId: number) {
   if (c.shortfallDays > 0) {
     if (c.shortfallWaived) notes.push(`HR waived the ${c.shortfallDays}-day notice shortfall.`);
     else items.push({ kind: "NOTICE_SHORTFALL", direction: "DEDUCT", description: `${c.shortfallDays} day(s) of the ${c.noticeDays}-day notice period not served`, days: c.shortfallDays, amount: 0 });
+  }
+
+  // Leave & Attendance Policy §3: emergency leave approved during this notice period, flagged here rather
+  // than deducted automatically from salary (the portal does not calculate pay).
+  const emergencyLeave = await prisma.leaveRequest.findMany({
+    where: {
+      isEmergency: true,
+      startDate: { lte: c.lastWorkingDay },
+      endDate: { gte: c.noticeGivenOn },
+      request: { employeeId: c.employeeId, status: "APPROVED" },
+    },
+    include: { leaveType: { select: { name: true } } },
+  });
+  for (const l of emergencyLeave) {
+    items.push({
+      kind: "EMERGENCY_LEAVE", direction: "DEDUCT",
+      description: `${Number(l.days)} day(s) of emergency ${l.leaveType.name} during the notice period (${ymd(l.startDate)} to ${ymd(l.endDate)})`,
+      days: Number(l.days), amount: 0,
+    });
   }
 
   const settings = await getSettings();

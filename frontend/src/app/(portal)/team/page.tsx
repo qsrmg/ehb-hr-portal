@@ -7,6 +7,7 @@ import { AttendanceTable, MonthPicker, type MonthData } from "@/components/Atten
 import { TeamAssets } from "@/components/AssetPanels";
 import { post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useAuth, hasRole } from "@/lib/auth";
 import { currentMonth, fmtDate, todayYmd } from "@/lib/format";
 import type { Profile } from "@/lib/types";
 
@@ -81,11 +82,13 @@ function ProbationDueNote({ employeeId }: { employeeId: number }) {
 }
 
 export default function TeamPage() {
+  const { user } = useAuth();
   const [tab, setTab] = useState<"today" | "leave" | "member" | "assets" | "activity">("today");
   const [date, setDate] = useState(todayYmd());
   const [dateDefaultedFor, setDateDefaultedFor] = useState<string | null>(null);
   const [month, setMonth] = useState(currentMonth());
   const [memberId, setMemberId] = useState<number | null>(null);
+  const [convertMsg, setConvertMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const daily = useApi<Daily>(`/attendance/daily?date=${date}`);
   // If today has no biometric data yet, jump once to the latest day that does, so the table isn't empty by
   // default; guarded by dateDefaultedFor so it only ever fires once per lastImported value, not on every render.
@@ -97,6 +100,20 @@ export default function TeamPage() {
   const member = useApi<MonthData & { employee: { fullName: string; code: string } }>(memberId ? `/attendance/employee/${memberId}?month=${month}` : null);
 
   const counts = daily.data?.rows.reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }), {});
+
+  // Leave & Attendance Policy §4: HR converts an unapproved absence to Annual Leave; flagged for Finance to deduct from salary.
+  const convertAbsence = async (date: string) => {
+    const reason = prompt(`Reason for converting ${fmtDate(date)} to Annual Leave?`);
+    if (!reason) return;
+    setConvertMsg(null);
+    try {
+      await post(`/attendance/employee/${memberId}/convert-absence`, { date, reason });
+      setConvertMsg({ kind: "success", text: `${fmtDate(date)} converted to Annual Leave.` });
+      member.reload();
+    } catch (err) {
+      setConvertMsg({ kind: "error", text: (err as Error).message });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -160,7 +177,8 @@ export default function TeamPage() {
                 <p className="text-sm text-slate-600">
                   {member.data.employee.fullName} ({member.data.employee.code}): {member.data.summary.onTime} on time · {member.data.summary.late} late · {member.data.summary.halfDay} half day · {member.data.summary.absent} absent · {member.data.summary.leave} leave
                 </p>
-                <AttendanceTable data={member.data} />
+                {convertMsg && <Alert kind={convertMsg.kind}>{convertMsg.text}</Alert>}
+                <AttendanceTable data={member.data} onConvertAbsence={hasRole(user, "HR") ? convertAbsence : undefined} />
               </>
             )}
           </div>

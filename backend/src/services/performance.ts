@@ -89,9 +89,10 @@ export function weightedScore(kpis: { weight: number; finalRating: number | null
 
 /**
  * Second-level approval: the HOD of the employee's department. An HOD's own scorecard goes to Management;
- * when the HOD is also the Line Manager the duplicate step is left out.
+ * when the HOD is also the Line Manager the duplicate step is left out. Exported for reuse by any other
+ * chain that needs a plain "then the HOD" step (e.g. Leave & Attendance Policy: Hajj Leave).
  */
-async function hodStep(employeeId: number): Promise<StepSpec[]> {
+export async function hodStep(employeeId: number): Promise<StepSpec[]> {
   const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { managerId: true, department: { select: { hodId: true } } } });
   const hodId = emp.department?.hodId ?? null;
   if (!hodId || hodId === employeeId) return [{ label: "Management (in place of HOD)", approver: "MANAGEMENT" }];

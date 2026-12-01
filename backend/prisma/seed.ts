@@ -58,17 +58,23 @@ async function main() {
   await prisma.department.update({ where: { id: eng.id }, data: { hodId: mgr.id } });
   await prisma.department.update({ where: { id: mgmt.id }, data: { hodId: ceo.id } });
 
-  // Placeholder quotas until "HR Portal — Final Rules v1" is signed off; HR can edit them in the portal.
-  // LWP, ML and PL are inactive: the uploaded Leave Policy only covers Annual, Casual and Sick leave, so
-  // they are kept (not deleted) for their history but cannot be newly applied for until HR re-enables them.
+  // Leave & Attendance Policy (effective 5 October 2026): quotas, per-request maximums and the Contractual/
+  // Intern Casual Leave variance are all HR-editable on the Leave Types page. LWP is unrelated to this policy
+  // and stays as it was. Annual Leave is allocated and lapses twice a year (`phased: true`; §1, §9), enforced
+  // from `leave.phaseLogicEffectiveFrom` onward (see DECISIONS.md). Its year-end carry-forward (14 days) is
+  // left switched on for now so the 2026 balance still carries into 2027 as everyone expects; HR can clear
+  // "Carry forward max" on the Leave Types page once comfortable that phase-end lapsing should fully replace it.
   await prisma.leaveType.createMany({
     data: [
-      { code: "AL", name: "Annual Leave", annualQuota: 14, noticeDays: 3, carryForwardMax: 14 },
-      { code: "CL", name: "Casual Leave", annualQuota: 10 },
-      { code: "SL", name: "Sick Leave", annualQuota: 8, documentAfterDays: 2 },
+      { code: "AL", name: "Annual Leave", annualQuota: 10, noticeDays: 3, carryForwardMax: 14, maxPerRequest: 5, phased: true },
+      { code: "CL", name: "Casual Leave", annualQuota: 5, contractQuota: 3, maxPerRequest: 3 },
+      { code: "SL", name: "Sick Leave", annualQuota: 5, documentAfterDays: 2, maxPerRequest: 3 },
       { code: "LWP", name: "Leave Without Pay", annualQuota: null, paid: false, needsHrApproval: true, noticeDays: 3, proRata: false, active: false },
-      { code: "ML", name: "Maternity Leave", annualQuota: 180, needsHrApproval: true, noticeDays: 14, proRata: false, gender: "FEMALE", active: false },
-      { code: "PL", name: "Paternity Leave", annualQuota: 30, needsHrApproval: true, noticeDays: 7, proRata: false, gender: "MALE", active: false },
+      { code: "ML", name: "Maternity Leave", annualQuota: 90, needsHrApproval: true, noticeDays: 14, proRata: false, gender: "FEMALE", maxPerRequest: 90 },
+      { code: "PL", name: "Paternity Leave", annualQuota: 5, needsHrApproval: true, noticeDays: 7, proRata: false, gender: "MALE", maxPerRequest: 5 },
+      { code: "HAJJ", name: "Hajj Leave", annualQuota: null, proRata: false, maxPerRequest: 20 },
+      { code: "REL", name: "Religious Leave (Minorities)", annualQuota: null, needsHrApproval: true, proRata: false },
+      { code: "IDDAT", name: "Iddat Leave", annualQuota: 130, proRata: false, gender: "FEMALE" }, // 4 months & 10 days
     ],
   });
 

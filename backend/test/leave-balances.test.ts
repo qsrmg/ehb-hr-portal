@@ -13,29 +13,29 @@ const leaveType = (over: Partial<Record<keyof LeaveType, unknown>> = {}) =>
 
 describe("pro-rata entitlement for new joiners", () => {
   test("joined in an earlier year: full quota", () => {
-    assert.equal(entitlementFor(leaveType(), toDate("2025-09-15"), 2026), 14);
+    assert.equal(entitlementFor(leaveType(), toDate("2025-09-15"), 2026, "PERMANENT", true), 14);
   });
   test("joined in January: full quota", () => {
-    assert.equal(entitlementFor(leaveType(), toDate("2026-01-20"), 2026), 14);
+    assert.equal(entitlementFor(leaveType(), toDate("2026-01-20"), 2026, "PERMANENT", true), 14);
   });
   test("joined mid-April: 9 of 12 months, rounded to half a day (14 × 9/12 = 10.5)", () => {
-    assert.equal(entitlementFor(leaveType(), toDate("2026-04-15"), 2026), 10.5);
+    assert.equal(entitlementFor(leaveType(), toDate("2026-04-15"), 2026, "PERMANENT", true), 10.5);
   });
   test("joined in July: half the quota", () => {
-    assert.equal(entitlementFor(leaveType(), toDate("2026-07-01"), 2026), 7);
-    assert.equal(entitlementFor(leaveType({ annualQuota: 10 }), toDate("2026-07-01"), 2026), 5);
+    assert.equal(entitlementFor(leaveType(), toDate("2026-07-01"), 2026, "PERMANENT", true), 7);
+    assert.equal(entitlementFor(leaveType({ annualQuota: 10 }), toDate("2026-07-01"), 2026, "PERMANENT", true), 5);
   });
   test("joined in December: one month (14/12 = 1.17, rounded to 1)", () => {
-    assert.equal(entitlementFor(leaveType(), toDate("2026-12-01"), 2026), 1);
+    assert.equal(entitlementFor(leaveType(), toDate("2026-12-01"), 2026, "PERMANENT", true), 1);
   });
   test("joins next year: nothing this year", () => {
-    assert.equal(entitlementFor(leaveType(), toDate("2027-02-01"), 2026), 0);
+    assert.equal(entitlementFor(leaveType(), toDate("2027-02-01"), 2026, "PERMANENT", true), 0);
   });
   test("leave types without pro-rata give the full quota", () => {
-    assert.equal(entitlementFor(leaveType({ proRata: false, annualQuota: 180 }), toDate("2026-10-01"), 2026), 180);
+    assert.equal(entitlementFor(leaveType({ proRata: false, annualQuota: 180 }), toDate("2026-10-01"), 2026, "PERMANENT", true), 180);
   });
   test("leave types without a quota (leave without pay) give 0", () => {
-    assert.equal(entitlementFor(leaveType({ annualQuota: null }), toDate("2026-01-01"), 2026), 0);
+    assert.equal(entitlementFor(leaveType({ annualQuota: null }), toDate("2026-01-01"), 2026, "PERMANENT", true), 0);
   });
 });
 

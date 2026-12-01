@@ -33,8 +33,10 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
   );
 }
 
-/** Day-by-day attendance table. When `onFix` is given, absent / late / half-day rows get a "Fix" link. */
-export function AttendanceTable({ data, fixLink }: { data: MonthData; fixLink?: (date: string) => string }) {
+/** Day-by-day attendance table. When `onFix` is given, absent / late / half-day rows get a "Fix" link. When
+ * `onConvertAbsence` is given (HR, viewing a team member), an uncorrected Absent day also gets a "Convert to
+ * Annual Leave" action (Leave & Attendance Policy §4). */
+export function AttendanceTable({ data, fixLink, onConvertAbsence }: { data: MonthData; fixLink?: (date: string) => string; onConvertAbsence?: (date: string) => void }) {
   const days = data.days.filter((d) => d.status !== "UPCOMING");
   return (
     <Table head={["Date", "Day", "Check in", "Check out", "Status", ""]} empty="No days to show">
@@ -42,6 +44,7 @@ export function AttendanceTable({ data, fixLink }: { data: MonthData; fixLink?: 
         const weekday = new Date(`${d.date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
         const muted = d.status === "WEEKEND" || d.status === "NO_DATA";
         const fixable = fixLink && ["ABSENT", "LATE", "HALF_DAY"].includes(d.status) && !d.corrected;
+        const convertible = onConvertAbsence && d.status === "ABSENT" && !d.corrected;
         return (
           <tr key={d.date} className={muted ? "bg-slate-50/60" : undefined}>
             <Td className={muted ? "text-slate-500" : undefined}>{fmtDate(d.date)}</Td>
@@ -65,7 +68,10 @@ export function AttendanceTable({ data, fixLink }: { data: MonthData; fixLink?: 
                 )}
               </div>
             </Td>
-            <Td>{fixable && <Link href={fixLink(d.date)} className="text-xs font-medium text-accent hover:underline">Fix</Link>}</Td>
+            <Td>
+              {fixable && <Link href={fixLink(d.date)} className="text-xs font-medium text-accent hover:underline">Fix</Link>}
+              {convertible && <button type="button" className="text-xs font-medium text-accent hover:underline" onClick={() => onConvertAbsence(d.date)}>Convert to Annual Leave</button>}
+            </Td>
           </tr>
         );
       })}

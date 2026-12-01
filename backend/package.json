@@ -18,7 +18,8 @@
     "mailpit": "..\\\\tools\\\\mailpit\\\\mailpit.exe --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025",
     "postdb:migrate": "prisma generate",
     "postdb:deploy": "prisma generate",
-    "db:demo": "tsx prisma/demo.ts"
+    "db:demo": "tsx prisma/demo.ts",
+    "db:sync-leave-types": "tsx prisma/sync-leave-types.ts"
   },
   "keywords": [],
   "author": "",

@@ -39,10 +39,29 @@ function useSubmit(onDone: Done) {
   return { busy, error, run, clearError: () => setError(null) };
 }
 
-type LeaveType = { id: number; code: string; name: string; annualQuota: number | null; noticeDays: number; documentAfterDays: number | null; needsHrApproval: boolean };
-type Preview = { days: number; available: number | null; documentRequired: boolean; errors: string[]; needsHrApproval: boolean };
+type LeaveType = {
+  id: number; code: string; name: string; annualQuota: number | null; noticeDays: number; documentAfterDays: number | null;
+  needsHrApproval: boolean; maxPerRequest: number | null;
+};
+type Preview = {
+  days: number; overflow: number; available: number | null; phaseAvailable: number | null;
+  documentRequired: boolean; errors: string[]; needsHrApproval: boolean; emergencyApplies: boolean;
+};
 
-export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; requestId?: number; initial?: { leaveTypeId: number; startDate: string; endDate: string; reason: string } }) {
+const MATERNITY_REASONS: Record<string, string> = {
+  "": "Ordinary maternity leave (around the expected delivery date)",
+  MISCARRIAGE: "Miscarriage",
+  STILLBIRTH: "Stillbirth",
+  COMPLICATION: "Medical complication (extends an ordinary Maternity Leave)",
+};
+
+export function LeaveForm({ onDone, requestId, initial }: {
+  onDone: Done; requestId?: number;
+  initial?: {
+    leaveTypeId: number; startDate: string; endDate: string; reason: string; maternityReason?: string | null;
+    expectedDeliveryDate?: string | null; childBirthDate?: string | null; isEmergency?: boolean;
+  };
+}) {
   const { data: types } = useApi<LeaveType[]>("/leave/types");
   const [form, setForm] = useState({
     leaveTypeId: initial ? String(initial.leaveTypeId) : "",
@@ -50,13 +69,33 @@ export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; reques
     endDate: initial?.endDate ?? "",
     reason: initial?.reason ?? "",
   });
+  const [maternityReason, setMaternityReason] = useState(initial?.maternityReason ?? "");
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState(initial?.expectedDeliveryDate ?? "");
+  const [childBirthDate, setChildBirthDate] = useState(initial?.childBirthDate ?? "");
+  const [isEmergency, setIsEmergency] = useState(initial?.isEmergency ?? false);
   const [files, setFiles] = useState<FileList | null>(null);
   const [preview, setPreview] = useState<(Preview & { key: string }) | null>(null);
   const { busy, error, run, clearError } = useSubmit(onDone);
 
   // Until the employee picks one, the first available leave type is selected.
   const leaveTypeId = form.leaveTypeId || (types?.[0] ? String(types[0].id) : "");
-  const previewKey = leaveTypeId && form.startDate && form.endDate ? `${leaveTypeId}|${form.startDate}|${form.endDate}` : null;
+  const type = types?.find((t) => String(t.id) === leaveTypeId);
+  const isMaternity = type?.code === "ML";
+  const isPaternity = type?.code === "PL";
+
+  // Maternity/Paternity Leave & Attendance Policy fields (§19-23), only sent when they apply — the backend
+  // rejects an empty string for these, so an inapplicable field is left out rather than sent blank.
+  const maternityPaternityFields = () => ({
+    ...(isMaternity ? (maternityReason ? { maternityReason } : expectedDeliveryDate ? { expectedDeliveryDate } : {}) : {}),
+    ...(isPaternity && childBirthDate ? { childBirthDate } : {}),
+  });
+  // The submit form posts multipart/form-data (so a boolean must be a string the backend's "true"/"on" check
+  // understands); the preview posts JSON (so it must stay a real boolean) — see modules/leave.ts's previewSchema.
+  const extraFields = (): Record<string, string> => ({ ...maternityPaternityFields(), isEmergency: String(isEmergency) });
+
+  const previewKey = leaveTypeId && form.startDate && form.endDate
+    ? `${leaveTypeId}|${form.startDate}|${form.endDate}|${maternityReason}|${expectedDeliveryDate}|${childBirthDate}|${isEmergency}`
+    : null;
   const currentPreview = preview && preview.key === previewKey ? preview : null;
 
   // Live check of working days, balance, notice period and document requirement. A stale error from a
@@ -66,7 +105,7 @@ export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; reques
     clearError();
     if (!previewKey) return;
     const t = setTimeout(() => {
-      post<Preview>("/leave/preview", { leaveTypeId, startDate: form.startDate, endDate: form.endDate, excludeRequestId: requestId })
+      post<Preview>("/leave/preview", { leaveTypeId, startDate: form.startDate, endDate: form.endDate, excludeRequestId: requestId, ...maternityPaternityFields(), isEmergency })
         .then((p) => setPreview({ ...p, key: previewKey }))
         .catch(() => setPreview(null));
     }, 250);
@@ -74,14 +113,12 @@ export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; reques
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewKey, leaveTypeId, form.startDate, form.endDate, requestId]);
 
-  const type = types?.find((t) => String(t.id) === leaveTypeId);
-
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => submitForm("leave", requestId, { ...form, leaveTypeId }, files));
+        run(() => submitForm("leave", requestId, { ...form, leaveTypeId, ...extraFields() }, files));
       }}
     >
       {error && <Alert>{error}</Alert>}
@@ -95,9 +132,29 @@ export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; reques
       {type && (
         <p className="-mt-2 text-xs text-slate-500">
           {type.noticeDays > 0 ? `Apply at least ${type.noticeDays} days before. ` : ""}
+          {type.maxPerRequest != null ? `Up to ${type.maxPerRequest} day(s) in one request${type.code === "CL" ? " (more draws from Annual Leave)" : ""}. ` : ""}
           {type.documentAfterDays != null ? `Supporting document needed for more than ${type.documentAfterDays} days. ` : ""}
-          {type.needsHrApproval ? "Needs Line Manager and HR approval." : "Needs Line Manager approval."}
+          {type.code === "HAJJ" ? "Needs Line Manager and Head of Department approval." : type.needsHrApproval ? "Needs Line Manager and HR approval." : "Needs Line Manager approval."}
         </p>
+      )}
+      {isMaternity && (
+        <Field label="Reason">
+          <Select value={maternityReason} onChange={(e) => setMaternityReason(e.target.value)}>
+            {Object.entries(MATERNITY_REASONS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {isMaternity && !maternityReason && (
+        <Field label="Expected delivery date" hint="Maternity Leave may start up to 30 days before, and run up to 60 days after, this date.">
+          <Input type="date" required value={expectedDeliveryDate} onChange={(e) => setExpectedDeliveryDate(e.target.value)} />
+        </Field>
+      )}
+      {isPaternity && (
+        <Field label="Baby's date of birth" hint="Paternity Leave must be taken within the policy's window after this date.">
+          <Input type="date" required value={childBirthDate} onChange={(e) => setChildBirthDate(e.target.value)} />
+        </Field>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="From">
@@ -112,12 +169,22 @@ export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; reques
           <div>
             <strong>{currentPreview.days}</strong> working day{currentPreview.days === 1 ? "" : "s"} (weekends and holidays skipped)
             {currentPreview.available != null && <> · {currentPreview.available} available</>}
+            {currentPreview.phaseAvailable != null && <> · {currentPreview.phaseAvailable} available this phase</>}
           </div>
+          {currentPreview.overflow > 0 && <div className="mt-1 text-amber-800">{currentPreview.overflow} day(s) above the per-request maximum will be drawn from Annual Leave instead.</div>}
           {currentPreview.documentRequired && <div className="mt-1 text-amber-800">A supporting document (e.g. medical certificate) is required.</div>}
+          {currentPreview.emergencyApplies && <div className="mt-1 text-amber-800">Approved as emergency leave: goes to your Head of Department, and may be approved even past your usual balance or notice period.</div>}
           {currentPreview.errors.map((e) => (
             <div key={e} className="mt-1 text-red-700">{e}</div>
           ))}
         </div>
+      )}
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input type="checkbox" className="mt-0.5" checked={isEmergency} onChange={(e) => setIsEmergency(e.target.checked)} />
+        <span>This is an emergency during my probation or my notice period</span>
+      </label>
+      {isEmergency && (
+        <p className="-mt-2 text-xs text-slate-500">Goes to your Head of Department instead of being blocked, and may be approved even past your usual balance or notice period (Advance Leave, adjusted later). Has no effect otherwise.</p>
       )}
       <Field label="Reason">
         <Textarea required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
@@ -126,6 +193,46 @@ export function LeaveForm({ onDone, requestId, initial }: { onDone: Done; reques
         <Input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFiles(e.target.files)} />
       </Field>
       <Button type="submit" loading={busy} disabled={!!currentPreview?.errors.length}>{requestId ? "Resubmit" : "Submit leave request"}</Button>
+    </form>
+  );
+}
+
+export function OvertimeForm({ onDone, requestId, initial }: {
+  onDone: Done; requestId?: number; initial?: { date: string; startTime: string; endTime: string; reason: string };
+}) {
+  const [form, setForm] = useState({
+    date: initial?.date ?? todayYmd(),
+    startTime: initial?.startTime ?? "",
+    endTime: initial?.endTime ?? "",
+    reason: initial?.reason ?? "",
+  });
+  const { busy, error, run } = useSubmit(onDone);
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => submitForm("overtime", requestId, form, null));
+      }}
+    >
+      {error && <Alert>{error}</Alert>}
+      <p className="-mt-2 text-xs text-slate-500">Overtime after normal office hours, approved by your Line Manager. 1.0x applies from the overtime start time, 1.5x from the higher tier time (both HR settings) — no payroll amount is calculated here.</p>
+      <Field label="Date">
+        <Input type="date" required max={todayYmd()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Start time">
+          <Input type="time" required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
+        </Field>
+        <Field label="End time">
+          <Input type="time" required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
+        </Field>
+      </div>
+      <Field label="Reason">
+        <Textarea required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+      </Field>
+      <Button type="submit" loading={busy}>{requestId ? "Resubmit" : "Submit overtime request"}</Button>
     </form>
   );
 }

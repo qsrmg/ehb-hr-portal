@@ -140,17 +140,20 @@ async function seed() {
   const headcount: Record<string, number> = { Management: 2, "Human Resources": 3, Finance: 3, Administration: 2, Engineering: 6, "Sales & Marketing": 5, "Customer Support": 4 };
   for (const [name, head] of heads) await prisma.department.update({ where: { id: dept[name] }, data: { hodId: id[head], approvedHeadcount: headcount[name] } });
 
-  // --- Leave types (placeholders until the Final Rules are signed off) ---
-  // LWP, ML and PL are inactive: the Leave Policy sample only covers Annual, Casual and Sick leave, so they
-  // are kept (not deleted) for their history but cannot be newly applied for until HR re-enables them.
+  // --- Leave types (Leave & Attendance Policy, effective 5 October 2026 — see DECISIONS.md) ---
+  // LWP is unrelated to this policy and stays as it was. Annual Leave is allocated and lapses twice a year
+  // (`phased: true`), enforced from `leave.phaseLogicEffectiveFrom` onward.
   await prisma.leaveType.createMany({
     data: [
-      { code: "AL", name: "Annual Leave", annualQuota: 14, noticeDays: 3, carryForwardMax: 14 },
-      { code: "CL", name: "Casual Leave", annualQuota: 10 },
-      { code: "SL", name: "Sick Leave", annualQuota: 8, documentAfterDays: 2 },
+      { code: "AL", name: "Annual Leave", annualQuota: 10, noticeDays: 3, carryForwardMax: 14, maxPerRequest: 5, phased: true },
+      { code: "CL", name: "Casual Leave", annualQuota: 5, contractQuota: 3, maxPerRequest: 3 },
+      { code: "SL", name: "Sick Leave", annualQuota: 5, documentAfterDays: 2, maxPerRequest: 3 },
       { code: "LWP", name: "Leave Without Pay", annualQuota: null, paid: false, needsHrApproval: true, noticeDays: 3, proRata: false, active: false },
-      { code: "ML", name: "Maternity Leave", annualQuota: 180, needsHrApproval: true, noticeDays: 14, proRata: false, gender: "FEMALE", active: false },
-      { code: "PL", name: "Paternity Leave", annualQuota: 30, needsHrApproval: true, noticeDays: 7, proRata: false, gender: "MALE", active: false },
+      { code: "ML", name: "Maternity Leave", annualQuota: 90, needsHrApproval: true, noticeDays: 14, proRata: false, gender: "FEMALE", maxPerRequest: 90 },
+      { code: "PL", name: "Paternity Leave", annualQuota: 5, needsHrApproval: true, noticeDays: 7, proRata: false, gender: "MALE", maxPerRequest: 5 },
+      { code: "HAJJ", name: "Hajj Leave", annualQuota: null, proRata: false, maxPerRequest: 20 },
+      { code: "REL", name: "Religious Leave (Minorities)", annualQuota: null, needsHrApproval: true, proRata: false },
+      { code: "IDDAT", name: "Iddat Leave", annualQuota: 130, proRata: false, gender: "FEMALE" }, // 4 months & 10 days
     ],
   });
   const types = await prisma.leaveType.findMany();

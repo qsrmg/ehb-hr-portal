@@ -2,6 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { audit } from "../lib/audit.js";
+import { getSettings } from "../lib/settings.js";
+import { notify } from "../lib/notify.js";
 import { parseMonth, monthRange, todayYmd, ymd } from "../lib/dates.js";
 import { HttpError } from "../middleware/error.js";
 import { canSeeWorkInfo, currentUser, hasRole, requireAuth, requireRole } from "../middleware/auth.js";
@@ -20,6 +22,8 @@ const serializeType = (t: Prisma.LeaveTypeGetPayload<object>) => ({
   ...t,
   annualQuota: t.annualQuota == null ? null : Number(t.annualQuota),
   carryForwardMax: t.carryForwardMax == null ? null : Number(t.carryForwardMax),
+  maxPerRequest: t.maxPerRequest == null ? null : Number(t.maxPerRequest),
+  contractQuota: t.contractQuota == null ? null : Number(t.contractQuota),
 });
 
 // Leave types the signed-in employee can apply for
@@ -45,6 +49,9 @@ const typeSchema = z.object({
   proRata: z.boolean(),
   gender: z.enum(["MALE", "FEMALE", "OTHER"]).nullable(),
   active: z.boolean(),
+  maxPerRequest: z.number().min(0).nullable(),
+  contractQuota: z.number().min(0).nullable(),
+  phased: z.boolean(),
 });
 
 leaveRouter.post("/types", requireRole("HR"), async (req, res) => {
@@ -64,6 +71,7 @@ leaveRouter.put("/types/:id", requireRole("HR"), async (req, res) => {
   const t = await prisma.leaveType.update({ where: { id }, data: parsed.data });
   const quotaChanged =
     (parsed.data.annualQuota !== undefined && parsed.data.annualQuota !== (before.annualQuota == null ? null : Number(before.annualQuota))) ||
+    (parsed.data.contractQuota !== undefined && parsed.data.contractQuota !== (before.contractQuota == null ? null : Number(before.contractQuota))) ||
     (parsed.data.proRata !== undefined && parsed.data.proRata !== before.proRata);
   const recalculated = quotaChanged ? await recalculateEntitlements({ leaveTypeId: id }) : null;
   await audit(currentUser(req).id, "UPDATE", "LeaveType", id, { before: serializeType(before), after: parsed.data, recalculated } as Prisma.InputJsonValue);
@@ -95,13 +103,14 @@ leaveRouter.patch("/balances/:balanceId", requireRole("HR"), async (req, res) =>
   const id = Number(req.params.balanceId);
   const before = await prisma.leaveBalance.findUniqueOrThrow({
     where: { id },
-    include: { leaveType: true, employee: { select: { joiningDate: true } } },
+    include: { leaveType: true, employee: { select: { joiningDate: true, employmentType: true } } },
   });
   const { reason, automatic, ...values } = parsed.data;
   const data: Prisma.LeaveBalanceUpdateInput = { ...values };
   if (automatic) {
     data.entitledManual = false;
-    data.entitled = entitlementFor(before.leaveType, before.employee.joiningDate, before.year);
+    const internFollowsContractual = (await getSettings())["leave.internFollowsContractual"] === "1";
+    data.entitled = entitlementFor(before.leaveType, before.employee.joiningDate, before.year, before.employee.employmentType, internFollowsContractual);
   } else if (values.entitled !== undefined) {
     data.entitledManual = true;
   }
@@ -119,6 +128,11 @@ const previewSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   excludeRequestId: z.coerce.number().int().optional(),
+  maternityReason: z.enum(["MISCARRIAGE", "STILLBIRTH", "COMPLICATION"]).optional(),
+  expectedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  childBirthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  // Leave & Attendance Policy §2-3: previewed so the form can show the HOD-approval/Advance-Leave note before submitting.
+  isEmergency: z.boolean().optional(),
 });
 
 // Live check for the leave form: working days, balance, notice period and whether a document is needed
@@ -127,7 +141,21 @@ leaveRouter.post("/preview", async (req, res) => {
   if (!parsed.success) throw new HttpError(400, "Pick a leave type and dates");
   const { excludeRequestId, ...input } = parsed.data;
   const r = await evaluateLeave(currentUser(req).id, input, excludeRequestId);
-  res.json({ days: r.days, available: r.available, documentRequired: r.documentRequired, errors: r.errors, needsHrApproval: r.type.needsHrApproval });
+  res.json({
+    days: r.days, overflow: r.overflow, available: r.available, phaseAvailable: r.phaseAvailable,
+    documentRequired: r.documentRequired, errors: r.errors, needsHrApproval: r.type.needsHrApproval, emergencyApplies: r.emergencyApplies,
+  });
+});
+
+// Leave & Attendance Policy §17: notify the Company of sickness within 24 hours, separately from the leave
+// request itself (which may be submitted later, once the employee is back). Not a leave-granting action.
+leaveRouter.post("/sick-notify", async (req, res) => {
+  const user = currentUser(req);
+  const emp = await prisma.employee.findUniqueOrThrow({ where: { id: user.id }, select: { fullName: true, managerId: true } });
+  if (!emp.managerId) throw new HttpError(400, "You have no Line Manager on record to notify");
+  await notify([emp.managerId], "Sickness reported", `${emp.fullName} has reported being sick today (${todayYmd()}).`, "/team");
+  await audit(user.id, "CREATE", "SicknessNotification", user.id, { at: new Date().toISOString() });
+  res.status(201).json({ ok: true });
 });
 
 leaveRouter.post("/carry-forward", requireRole("HR"), async (req, res) => {

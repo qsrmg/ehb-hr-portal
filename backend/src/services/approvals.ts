@@ -36,6 +36,7 @@ export const TYPE_LABELS: Record<RequestType, string> = {
   QUALIFICATION_EXCEPTION: "Qualification Exception",
   INTERNSHIP_EXTENSION: "Internship Extension",
   INTERNSHIP_CONVERSION: "Conversion to Permanent",
+  OVERTIME: "Overtime",
 };
 
 /**

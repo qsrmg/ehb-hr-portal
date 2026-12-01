@@ -14,7 +14,7 @@ import {
   actOnRequest, canActOnStep, cancelRequest, createSteps, notifySubmitted, pendingForUserWhere, priorApproverIds,
   resolveSteps, restartChain, TYPE_LABELS, type OnApproved, type StepSpec,
 } from "../services/approvals.js";
-import { deductLeave, evaluateLeave } from "../services/leave.js";
+import { deductLeave, evaluateLeave, flagForSalaryDeduction } from "../services/leave.js";
 import { computeStatus, getAttendanceRules, holidayMap } from "../services/attendance.js";
 import { letterPdf } from "../services/pdf.js";
 import { evaluateExpense, expenseChain, expenseClaimSchema, lineApproved, pkr, round2 } from "../services/expenses.js";
@@ -29,7 +29,7 @@ import {
   createExitCase, daysBetween, exitCaseOpened, handoverFor, handoverWarning, noticeFor, openExitCase, resignationChain,
 } from "../services/exits.js";
 import type { OnStepApproved } from "../services/approvals.js";
-import { performanceActed, performanceApproved } from "../services/performance.js";
+import { hodStep, performanceActed, performanceApproved } from "../services/performance.js";
 import {
   BUDGET_STEP_LABELS, canSeeSalary, internshipConversionApproved, internshipExtensionApproved, manpowerActed, manpowerApproved,
   manpowerStepApproved, qualificationExceptionApproved,
@@ -48,11 +48,26 @@ requestsRouter.use(requireAuth);
 
 const ymdString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const hm = z.string().regex(/^\d{2}:\d{2}$/, "Use HH:MM").optional().or(z.literal("").transform(() => undefined));
+const bool = z.preprocess((v) => v === true || v === "true" || v === "on", z.boolean());
 
 const leaveSchema = z.object({
   leaveTypeId: z.coerce.number().int(),
   startDate: ymdString,
   endDate: ymdString,
+  reason: z.string().trim().min(3, "Give a reason"),
+  // Maternity Leave only (Leave & Attendance Policy §19-23).
+  maternityReason: z.enum(["MISCARRIAGE", "STILLBIRTH", "COMPLICATION"]).optional(),
+  expectedDeliveryDate: ymdString.optional(),
+  // Paternity Leave only.
+  childBirthDate: ymdString.optional(),
+  // Leave & Attendance Policy §2-3: emergency leave during probation or an open notice period.
+  isEmergency: bool.optional(),
+});
+
+const overtimeSchema = z.object({
+  date: ymdString,
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, "Use HH:MM"),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, "Use HH:MM"),
   reason: z.string().trim().min(3, "Give a reason"),
 });
 
@@ -110,16 +125,27 @@ async function prepare(
   if (type === "LEAVE") {
     const input = parse(leaveSchema, body);
     const result = await evaluateLeave(user.id, input, existingId);
-    if (result.documentRequired && attachmentCount === 0) {
+    // Leave & Attendance Policy §16: Sick Leave over the certificate threshold with no document is adjusted to
+    // Annual Leave instead of being refused, and flagged for Finance to deduct from salary once approved.
+    const noDocumentAdjusted = result.type.code === "SL" && result.documentRequired && attachmentCount === 0;
+    if (result.documentRequired && attachmentCount === 0 && !noDocumentAdjusted) {
       result.errors.push(`A supporting document (e.g. medical certificate) is required for ${result.type.name} longer than ${result.type.documentAfterDays} days`);
     }
     if (result.errors.length) throw new HttpError(400, result.errors.join("; "));
     const days = result.days;
+    const title = [
+      `${result.type.name} · ${days} day${days === 1 ? "" : "s"} (${input.startDate} to ${input.endDate})`,
+      noDocumentAdjusted ? "no certificate, adjusted to Annual Leave" : null,
+      result.emergencyApplies ? "Emergency (Advance Leave)" : null,
+    ].filter(Boolean).join(" — ");
     return {
-      title: `${result.type.name} · ${days} day${days === 1 ? "" : "s"} (${input.startDate} to ${input.endDate})`,
+      title,
       data: { leaveType: result.type.name },
       chain: [
         { label: "Line Manager", approver: "LINE_MANAGER" },
+        // Hajj Leave needs both the Line Manager and the HOD (clause 24); so does an emergency during
+        // probation or notice, which goes to the HOD after the Line Manager (Leave & Attendance Policy §2-3).
+        ...(result.type.code === "HAJJ" || result.emergencyApplies ? await hodStep(user.id) : []),
         ...(result.type.needsHrApproval ? [{ label: "HR", approver: "HR" } as StepSpec] : []),
       ],
       persist: async (tx, requestId, isUpdate) => {
@@ -129,9 +155,44 @@ async function prepare(
           endDate: toDate(input.endDate),
           days,
           reason: input.reason,
+          maternityReason: input.maternityReason ?? null,
+          expectedDeliveryDate: input.expectedDeliveryDate ? toDate(input.expectedDeliveryDate) : null,
+          childBirthDate: input.childBirthDate ? toDate(input.childBirthDate) : null,
+          isEmergency: !!result.emergencyApplies,
+          noDocumentAdjusted,
         };
         if (isUpdate) await tx.leaveRequest.update({ where: { requestId }, data: fields });
         else await tx.leaveRequest.create({ data: { requestId, ...fields } });
+      },
+    };
+  }
+
+  if (type === "OVERTIME") {
+    const input = parse(overtimeSchema, body);
+    const settings = await getSettings();
+    const startMinutes = hmToMinutes(input.startTime);
+    const endMinutes = hmToMinutes(input.endTime);
+    const overtimeStart = hmToMinutes(settings["overtime.startTime"]);
+    const tier2 = hmToMinutes(settings["overtime.tier2Time"]);
+    const tier1Mult = Number(settings["overtime.tier1Multiplier"]);
+    const tier2Mult = Number(settings["overtime.tier2Multiplier"]);
+    const errors: string[] = [];
+    if (endMinutes <= startMinutes) errors.push("End time must be after start time");
+    if (startMinutes < overtimeStart) errors.push(`Overtime can only be logged from ${settings["overtime.startTime"]}`);
+    const tier1Minutes = Math.max(0, Math.min(endMinutes, tier2) - Math.max(startMinutes, overtimeStart));
+    const tier2Minutes = Math.max(0, endMinutes - Math.max(startMinutes, tier2));
+    const rawHours = round2((tier1Minutes + tier2Minutes) / 60);
+    const weightedHours = round2((tier1Minutes * tier1Mult + tier2Minutes * tier2Mult) / 60);
+    if (rawHours <= 0 && !errors.length) errors.push("No overtime hours fall after the overtime start time");
+    if (errors.length) throw new HttpError(400, errors.join("; "));
+    return {
+      title: `Overtime · ${input.date} · ${rawHours} hour${rawHours === 1 ? "" : "s"}`,
+      data: {},
+      chain: [{ label: "Line Manager", approver: "LINE_MANAGER" }],
+      persist: async (tx, requestId, isUpdate) => {
+        const fields = { date: toDate(input.date), startMinutes, endMinutes, rawHours, weightedHours, reason: input.reason };
+        if (isUpdate) await tx.overtimeRequest.update({ where: { requestId }, data: fields });
+        else await tx.overtimeRequest.create({ data: { requestId, ...fields } });
       },
     };
   }
@@ -495,7 +556,7 @@ const onApproved: OnApproved = async (tx, requestId, finalApproverId) => {
   });
   if (request.type === "LEAVE" && request.leaveRequest) {
     const l = request.leaveRequest;
-    await deductLeave(tx, request.employeeId, l.leaveTypeId, l.startDate, Number(l.days));
+    await deductLeave(tx, request.employeeId, l.leaveTypeId, l.startDate, Number(l.days), l.maternityReason, l.noDocumentAdjusted);
   }
   if (request.type === "ATTENDANCE_UPDATE" && request.attendanceUpdateRequest) {
     // The original machine record is never overwritten; the correction goes into separate fields.
@@ -539,6 +600,7 @@ const TYPE_ROUTES: Record<string, RequestType> = {
   resignation: "RESIGNATION",
   training: "TRAINING",
   "religious-accommodation": "RELIGIOUS_ACCOMMODATION",
+  overtime: "OVERTIME",
 };
 
 async function saveAttachments(tx: Tx, requestId: number, files: Express.Multer.File[]) {
@@ -634,10 +696,17 @@ for (const action of ["approve", "reject", "return"] as const) {
       await manpowerStepApproved(tx, ctx, body, user.id);
     });
     if (action === "approve") {
-      const r = await prisma.request.findUnique({ where: { id }, select: { type: true, status: true, exitCase: { select: { id: true } } } });
+      const r = await prisma.request.findUnique({
+        where: { id },
+        select: { type: true, status: true, employeeId: true, exitCase: { select: { id: true } }, leaveRequest: { select: { days: true, noDocumentAdjusted: true } } },
+      });
       if (r?.type === "TRAVEL" && r.status === "APPROVED") await travelApproved(id);
       if (r?.type === "ASSET_REQUEST" && r.status === "APPROVED") await assetRequestApproved(id);
       if (r?.type === "RESIGNATION" && r.status === "APPROVED" && r.exitCase) await exitCaseOpened(r.exitCase.id);
+      // Leave & Attendance Policy §16: flagged for Finance once the adjustment is actually approved, not at submission.
+      if (r?.type === "LEAVE" && r.status === "APPROVED" && r.leaveRequest?.noDocumentAdjusted) {
+        await flagForSalaryDeduction(r.employeeId, Number(r.leaveRequest.days), "Sick Leave without a medical certificate beyond the threshold, adjusted to Annual Leave");
+      }
     }
     if (kind && PERFORMANCE_TYPES.has(kind.type) && action !== "reject") await performanceActed(id, action);
     if (kind?.type === "MANPOWER") await manpowerActed(id, action, user.id);
@@ -742,6 +811,7 @@ const detailInclude = {
   attachments: true,
   leaveRequest: { include: { leaveType: true } },
   attendanceUpdateRequest: true,
+  overtimeRequest: true,
   expenseClaim: {
     include: {
       lines: { orderBy: { order: "asc" }, include: { category: true, receipt: { select: { id: true, fileName: true, size: true } } } },
@@ -911,6 +981,21 @@ requestsRouter.get("/:id", async (req, res) => {
           endDate: ymd(r.leaveRequest.endDate),
           days: Number(r.leaveRequest.days),
           reason: r.leaveRequest.reason,
+          maternityReason: r.leaveRequest.maternityReason,
+          expectedDeliveryDate: r.leaveRequest.expectedDeliveryDate ? ymd(r.leaveRequest.expectedDeliveryDate) : null,
+          childBirthDate: r.leaveRequest.childBirthDate ? ymd(r.leaveRequest.childBirthDate) : null,
+          isEmergency: r.leaveRequest.isEmergency,
+          noDocumentAdjusted: r.leaveRequest.noDocumentAdjusted,
+        }
+      : null,
+    overtime: r.overtimeRequest
+      ? {
+          date: ymd(r.overtimeRequest.date),
+          startTime: minutesToHm(r.overtimeRequest.startMinutes),
+          endTime: minutesToHm(r.overtimeRequest.endMinutes),
+          rawHours: Number(r.overtimeRequest.rawHours),
+          weightedHours: Number(r.overtimeRequest.weightedHours),
+          reason: r.overtimeRequest.reason,
         }
       : null,
     attendanceUpdate: r.attendanceUpdateRequest

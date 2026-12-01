@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { audit } from "../lib/audit.js";
 import { sheetUpload } from "../lib/upload.js";
 import { readSheet } from "../lib/sheet.js";
 import { getSettings } from "../lib/settings.js";
@@ -7,6 +9,7 @@ import { isYmd, minutesToHm, monthRange, MONTHS, parseMonth, toDate, todayYmd } 
 import { HttpError } from "../middleware/error.js";
 import { canSeeWorkInfo, currentUser, hasRole, requireAuth, requireRole } from "../middleware/auth.js";
 import { approvedTripsWhere, importAttendance, monthlyAttendance, holidayMap, lastImportedDate } from "../services/attendance.js";
+import { ensureBalance, flagForSalaryDeduction } from "../services/leave.js";
 
 export const attendanceRouter = Router();
 attendanceRouter.use(requireAuth);
@@ -95,6 +98,40 @@ attendanceRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), 
 attendanceRouter.get("/imports", requireRole("HR"), async (_req, res) => {
   const rows = await prisma.attendanceImport.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
   res.json(rows);
+});
+
+const convertAbsenceSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"), reason: z.string().trim().min(3, "Give a reason") });
+
+/**
+ * Leave & Attendance Policy §4: leave taken without prior approval is an absence, adjusted against Annual
+ * Leave and flagged for Finance to deduct from salary — no amount is calculated. An HR action, not automatic
+ * (the policy does not say how "without prior approval" should be detected), and only ever for a day already
+ * recorded as Absent that is not already covered by approved leave or travel. Safe to call only once per day:
+ * a repeat gives a clear error rather than deducting twice.
+ */
+attendanceRouter.post("/employee/:id/convert-absence", requireRole("HR"), async (req, res) => {
+  const parsed = convertAbsenceSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues.map((i) => i.message).join("; "));
+  const { date, reason } = parsed.data;
+  const employeeId = Number(req.params.id);
+  const d = toDate(date);
+
+  const record = await prisma.attendanceRecord.findUnique({ where: { employeeId_date: { employeeId, date: d } } });
+  const effective = record ? record.correctedStatus ?? record.status : null;
+  if (effective !== "ABSENT") throw new HttpError(400, "That date is not recorded as Absent");
+  const coveredByLeave = await prisma.leaveRequest.findFirst({ where: { startDate: { lte: d }, endDate: { gte: d }, request: { employeeId, status: "APPROVED" } } });
+  if (coveredByLeave) throw new HttpError(400, "That date is already covered by approved leave");
+  const coveredByTrip = await prisma.travelRequest.findFirst({ where: { ...approvedTripsWhere(d, d), request: { employeeId, status: "APPROVED" } } });
+  if (coveredByTrip) throw new HttpError(400, "That date is already covered by approved travel");
+  const already = await prisma.auditLog.findFirst({ where: { entity: "AbsenceConversion", entityId: `${employeeId}:${date}` } });
+  if (already) throw new HttpError(400, "That absence has already been converted to Annual Leave");
+
+  const al = await prisma.leaveType.findUniqueOrThrow({ where: { code: "AL" } });
+  const balance = await ensureBalance(prisma, employeeId, al, d.getUTCFullYear());
+  await prisma.leaveBalance.update({ where: { id: balance.id }, data: { used: { increment: 1 } } });
+  await flagForSalaryDeduction(employeeId, 1, `Unapproved absence on ${date}, adjusted to Annual Leave`);
+  await audit(currentUser(req).id, "CREATE", "AbsenceConversion", `${employeeId}:${date}`, { employeeId, date, reason });
+  res.status(201).json({ ok: true });
 });
 
 attendanceRouter.get("/late-warnings", requireRole("HR", "MANAGEMENT"), async (_req, res) => {

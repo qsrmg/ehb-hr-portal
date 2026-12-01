@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Alert, Button, Card, Field, Info, Input, LinkButton, PageHeader, Select, Spinner, StatusBadge, Textarea } from "@/components/ui";
-import { AccommodationForm, AttendanceUpdateForm, LeaveForm, LetterForm, LETTER_TYPES, ResignationForm, TrainingForm, TRAINING_TYPES } from "@/components/RequestForms";
+import { AccommodationForm, AttendanceUpdateForm, LeaveForm, LetterForm, LETTER_TYPES, OvertimeForm, ResignationForm, TrainingForm, TRAINING_TYPES } from "@/components/RequestForms";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { ExpenseDetails, type ExpenseDetail } from "@/components/ExpenseDetails";
 import { TravelForm } from "@/components/TravelForm";
@@ -23,7 +23,12 @@ type Detail = {
   history: { action: string; actor: string; comment: string | null; at: string }[];
   attachments: { id: number; fileName: string; size: number }[];
   attachmentsHidden: boolean;
-  leave: { leaveTypeId: number; leaveType: string; startDate: string; endDate: string; days: number; reason: string } | null;
+  leave: {
+    leaveTypeId: number; leaveType: string; startDate: string; endDate: string; days: number; reason: string;
+    maternityReason: string | null; expectedDeliveryDate: string | null; childBirthDate: string | null;
+    isEmergency: boolean; noDocumentAdjusted: boolean;
+  } | null;
+  overtime: { date: string; startTime: string; endTime: string; rawHours: number; weightedHours: number; reason: string } | null;
   attendanceUpdate: { date: string; kind: string; checkIn: string | null; checkOut: string | null; reason: string } | null;
   currentStepLabel: string | null;
   canAct: boolean; canResubmit: boolean; canCancel: boolean; letterAvailable: boolean;
@@ -64,6 +69,7 @@ type Resignation = {
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 const KIND_LABELS: Record<string, string> = { MISSED_PUNCH: "Missed punch", FIELD_VISIT: "Field visit", OTHER: "Other" };
+const MATERNITY_REASON_LABELS: Record<string, string> = { MISCARRIAGE: "Miscarriage", STILLBIRTH: "Stillbirth", COMPLICATION: "Medical complication" };
 const ACTION_LABELS: Record<string, string> = {
   SUBMITTED: "Submitted", RESUBMITTED: "Resubmitted", APPROVED: "Approved", REJECTED: "Rejected", RETURNED: "Returned for changes", CANCELLED: "Cancelled",
   LINE_REDUCE: "Line reduced", LINE_REJECT: "Line rejected", LINE_RESET: "Line change undone", PAID: "Paid",
@@ -143,6 +149,7 @@ export default function RequestDetailPage() {
       {editing && (
         <Card title="Edit and resubmit">
           {r.leave && <LeaveForm requestId={r.id} initial={r.leave} onDone={resubmitted} />}
+          {r.overtime && <OvertimeForm requestId={r.id} initial={r.overtime} onDone={resubmitted} />}
           {r.attendanceUpdate && <AttendanceUpdateForm requestId={r.id} initial={r.attendanceUpdate} onDone={resubmitted} />}
           {r.type === "LETTER" && <LetterForm requestId={r.id} initial={{ letterType: r.data.letterType ?? "", addressedTo: r.data.addressedTo ?? "", purpose: r.data.purpose ?? "" }} onDone={resubmitted} />}
           {r.type === "EXPENSE" && r.expense && <ExpenseForm requestId={r.id} initial={r.expense} onDone={resubmitted} />}
@@ -177,7 +184,21 @@ export default function RequestDetailPage() {
                   <Info label="Working days" value={r.leave.days} />
                   <Info label="From" value={fmtDate(r.leave.startDate)} />
                   <Info label="To" value={fmtDate(r.leave.endDate)} />
+                  {r.leave.maternityReason && <Info label="Reason for Maternity Leave" value={MATERNITY_REASON_LABELS[r.leave.maternityReason] ?? r.leave.maternityReason} />}
+                  {r.leave.expectedDeliveryDate && <Info label="Expected delivery date" value={fmtDate(r.leave.expectedDeliveryDate)} />}
+                  {r.leave.childBirthDate && <Info label="Baby's date of birth" value={fmtDate(r.leave.childBirthDate)} />}
+                  {r.leave.isEmergency && <div className="sm:col-span-2"><Alert kind="warning">Emergency leave: approved by the Head of Department, and may run the balance negative (Advance Leave) — HR adjusts this later.</Alert></div>}
+                  {r.leave.noDocumentAdjusted && <div className="sm:col-span-2"><Alert kind="warning">No medical certificate was attached: these days are adjusted to Annual Leave and flagged for Finance to deduct from salary.</Alert></div>}
                   <div className="sm:col-span-2"><Info label="Reason" value={r.leave.reason} /></div>
+                </>
+              )}
+              {r.overtime && (
+                <>
+                  <Info label="Date" value={fmtDate(r.overtime.date)} />
+                  <Info label="From" value={r.overtime.startTime} />
+                  <Info label="To" value={r.overtime.endTime} />
+                  <Info label="Hours (weighted)" value={`${r.overtime.rawHours} raw · ${r.overtime.weightedHours} weighted`} />
+                  <div className="sm:col-span-2"><Info label="Reason" value={r.overtime.reason} /></div>
                 </>
               )}
               {r.attendanceUpdate && (
