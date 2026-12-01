@@ -193,10 +193,10 @@ await step(8, "HR's individual view is audited; the CSV export works", async (ch
   await signIn(page, HR);
   await page.goto(`${BASE}/admin/activity`);
   await page.getByRole("button", { name: "Individual" }).click();
-  await page.getByPlaceholder("Start typing a name...").fill("Ali Raza");
-  await page.getByText("Ali Raza", { exact: false }).first().click();
+  await page.getByPlaceholder("Start typing a name...").fill("Saif Munir Qureshi");
+  await page.getByText("Saif Munir Qureshi", { exact: false }).first().click();
   await page.getByText(/tracked ·/).waitFor();
-  check("HR opened Ali Raza's individual activity detail");
+  check("HR opened Saif Munir Qureshi's individual activity detail");
   await snap(page, "hr-individual-activity");
 
   await page.getByRole("button", { name: "Reports" }).click();
@@ -229,8 +229,8 @@ await step(9, "HR's new 'Policy acknowledgement' card on the Activity admin page
   await page.getByText(/acknowledged, .* outstanding/).waitFor();
   check("The report opens and shows an acknowledged/outstanding split");
   const text = await page.getByText(/acknowledged, .* outstanding/).locator("..").innerText();
-  if (text.includes("Ali Raza")) throw new Error("Ali Raza already acknowledged the policy in step 4 and must not show as outstanding");
-  check("Ali Raza (already acknowledged in step 4) does not appear as outstanding");
+  if (text.includes("Saif Munir Qureshi")) throw new Error("Saif Munir Qureshi already acknowledged the policy in step 4 and must not show as outstanding");
+  check("Saif Munir Qureshi (already acknowledged in step 4) does not appear as outstanding");
   await snap(page, "hr-policy-acknowledgement-card");
   await page.getByRole("button", { name: "Hide" }).click();
   if (await page.getByText(/acknowledged, .* outstanding/).count()) throw new Error("The report did not collapse after clicking Hide");

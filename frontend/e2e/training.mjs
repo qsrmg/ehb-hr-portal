@@ -98,7 +98,7 @@ await step(1, "On-site programme without a location is blocked before it reaches
   });
 });
 
-await step(2, `Ali requests "${PROGRAMME}" (online); the chain is Hamza (Line Manager/HOD) -> Finance`, async (check) => {
+await step(2, `Saif Munir Qureshi requests "${PROGRAMME}" (online); the chain is Hamza (Line Manager/HOD) -> Finance`, async (check) => {
   await as(EMPLOYEE, async (page) => {
     await page.goto(`${BASE}/requests/new/training`);
     await page.getByRole("heading", { name: "Training request" }).waitFor();
@@ -137,14 +137,14 @@ await step(4, "Bilal (Finance) gives the final approval", async (check) => {
   });
 });
 
-await step(5, "Ali sees the request Approved, with the programme details shown", async (check) => {
+await step(5, "Saif Munir Qureshi sees the request Approved, with the programme details shown", async (check) => {
   await as(EMPLOYEE, async (page) => {
     await page.goto(`${BASE}/requests/${ctx.requestId}`);
     await visible(page, "Approved", { exact: true });
     await visible(page, PROGRAMME);
     await visible(page, "Cloud Native Institute");
     await snap(page, "employee-view-approved");
-    check("Ali's request detail page shows Approved with the programme title and provider");
+    check("Saif Munir Qureshi's request detail page shows Approved with the programme title and provider");
   });
 });
 

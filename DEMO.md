@@ -19,7 +19,7 @@ The demo dates follow the day you load the data, so load it on the day.
 
 | Person | Login | Role in the demo |
 |---|---|---|
-| Ali Raza | `ali@ehb.demo` | Employee (Senior Software Engineer) |
+| Saif Munir Qureshi | `ali@ehb.demo` | Employee (Senior Software Engineer) |
 | Hamza Malik | `hamza@ehb.demo` | Line Manager and Head of Engineering |
 | Ayesha Siddiqui | `ayesha@ehb.demo` | HR Manager |
 | Bilal Ahmed | `bilal@ehb.demo` | Finance Manager |
@@ -31,7 +31,7 @@ The demo dates follow the day you load the data, so load it on the day.
 
 ## Part 1: The employee (6 minutes), login `ali@ehb.demo`
 
-1. **Landing page** (`http://localhost:3000`). One line: "Everything an employee needs, in one place." Click **Sign In** and log in as Ali.
+1. **Landing page** (`http://localhost:3000`). One line: "Everything an employee needs, in one place." Click **Sign In** and log in as Saif Munir Qureshi.
 2. **Dashboard.**
    - Greeting and today's date.
    - **Today's in-time** shows "imported up to yesterday": HR imports the biometric file every day.
@@ -48,8 +48,8 @@ The demo dates follow the day you load the data, so load it on the day.
 ## Part 2: The manager (4 minutes), login `hamza@ehb.demo`
 
 1. **Dashboard.** The blue card **Waiting for your approval: 2 tasks**.
-2. Under *Waiting for your approval*, click **Approve** on Ali's casual leave. It is done in one click, and the card shows 1 task.
-3. Open **Approvals** → Ali's **Expense Claim**. Show the two lines and the attached receipt, then click **Approve**. Explain: "it now goes to Finance; every step is recorded and emailed."
+2. Under *Waiting for your approval*, click **Approve** on Saif Munir Qureshi's casual leave. It is done in one click, and the card shows 1 task.
+3. Open **Approvals** → Saif Munir Qureshi's **Expense Claim**. Show the two lines and the attached receipt, then click **Approve**. Explain: "it now goes to Finance; every step is recorded and emailed."
 4. **Team.** Hamza sees only his own team's attendance and leave.
 
 ## Part 3: HR (5 minutes), login `ayesha@ehb.demo`
@@ -62,14 +62,14 @@ The demo dates follow the day you load the data, so load it on the day.
 
 ## Part 4: Phase 2 in 5 minutes
 
-1. **Expense Claim**, login `bilal@ehb.demo`. **Approvals** → Ali's claim → **Approve**, then **Mark as paid**. Finance can reduce or reject single lines.
+1. **Expense Claim**, login `bilal@ehb.demo`. **Approvals** → Saif Munir Qureshi's claim → **Approve**, then **Mark as paid**. Finance can reduce or reject single lines.
 2. **Travel**, login `usman@ehb.demo`. **Travel** (HR Admin menu): Omar's trip to Karachi is approved and waiting to be booked. Then **Assets**: the register of laptops and accounts, with tags and warranty dates, the asset Handover / Acknowledgement Form (no cost shown), and the Verification tab for a physical audit round.
 3. **Resignation & exit clearance**, login `ayesha@ehb.demo`. **Exit clearance** → **Zainab Hussain**.
-   - Hamza has already cleared his part ("Handover to Ali completed").
+   - Hamza has already cleared his part ("Handover to Saif Munir Qureshi completed").
    - IT / Admin can't clear until her laptop and email account are returned.
    - Finance clears last, with the final settlement.
    - After her last working day her login is switched off automatically, and her experience and relieving letters are emailed to her personal email.
-4. **Performance (BSC)**, still Ayesha. **Performance** → **Cycles** → the cycle starting next month: everyone is at goal setting, from department templates. Ali's goals have already been sent to him to acknowledge.
+4. **Performance (BSC)**, still Ayesha. **Performance** → **Cycles** → the cycle starting next month: everyone is at goal setting, from department templates. Saif Munir Qureshi's goals have already been sent to him to acknowledge.
 5. **Jobs and hiring**, still Ayesha. **Requisitions** → **Digital Marketing Executive**.
    - Raised by Fahad, approved by Finance (with the budget), the CEO and HR, then posted.
    - Kashif has applied. His manager is told only if he is shortlisted.
@@ -84,5 +84,5 @@ The demo dates follow the day you load the data, so load it on the day.
 - **Emails:** every step sends one; in this setup they appear in Mailpit (`http://127.0.0.1:8025`), not real mailboxes.
 - **Missed punch:** log in as `maryam@ehb.demo`. Yesterday has no check-out, so it shows as Absent until she raises an Attendance Update.
 - **Laptop receipt:** log in as `sara@ehb.demo` → **My inventory** → **Confirm I received it**.
-- **The leave Hamza approved** is now on Ali's attendance calendar for that day.
+- **The leave Hamza approved** is now on Saif Munir Qureshi's attendance calendar for that day.
 - **Starting again:** stop the backend, run `npm run db:demo -- --yes` and start it again.

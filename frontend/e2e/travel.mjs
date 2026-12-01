@@ -11,7 +11,7 @@ const BASE = env.E2E_BASE_URL ?? "http://localhost:3000";
 const MAILPIT = env.E2E_MAILPIT_URL ?? "http://127.0.0.1:8025";
 const PASSWORD = env.E2E_PASSWORD ?? "Password@123";
 // The traveller. A same-day trip can be settled straight away, but only once per traveller per day
-// (trips may not overlap), so re-runs on the same day need another account, e.g. employee@ehb.local / Ali Raza.
+// (trips may not overlap), so re-runs on the same day need another account, e.g. employee@ehb.local / Saif Munir Qureshi.
 const TRAVELLER = env.E2E_TRAVELLER_EMAIL ?? "employee2@ehb.local";
 const TRAVELLER_NAME = env.E2E_TRAVELLER_NAME ?? "Sara Javed";
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../test-screenshots/travel");

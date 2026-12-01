@@ -59,14 +59,14 @@ async function signIn(page, email) {
 }
 
 let aliId, saraId;
-await step(1, "Fixture: Ali's and Sara's probation is made due as of yesterday", async (check) => {
+await step(1, "Fixture: Saif Munir Qureshi's and Sara's probation is made due as of yesterday", async (check) => {
   const hr = await apiAs("hr@ehb.local");
   const all = await hr("GET", "/employees?status=ALL");
   aliId = all.find((e) => e.email === "employee@ehb.local").id;
   saraId = all.find((e) => e.email === "employee2@ehb.local").id;
   await hr("PATCH", `/employees/${aliId}`, { probationEndDate: YESTERDAY });
   await hr("PATCH", `/employees/${saraId}`, { probationEndDate: YESTERDAY });
-  check(`Ali (#${aliId}) and Sara (#${saraId}) now show as confirmation due`);
+  check(`Saif Munir Qureshi (#${aliId}) and Sara (#${saraId}) now show as confirmation due`);
 });
 
 await step(2, "HR: the Employees list shows a confirmation-due count of (at least) 2", async (check) => {
@@ -84,7 +84,7 @@ await step(2, "HR: the Employees list shows a confirmation-due count of (at leas
   }
 });
 
-await step(3, "HR: Ali's record shows Confirmation due with Confirm/Extend actions", async (check) => {
+await step(3, "HR: Saif Munir Qureshi's record shows Confirmation due with Confirm/Extend actions", async (check) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -101,7 +101,7 @@ await step(3, "HR: Ali's record shows Confirmation due with Confirm/Extend actio
   }
 });
 
-await step(4, "Hamza (Line Manager): sees the due notice on Ali's Team page and leaves a note for HR", async (check) => {
+await step(4, "Hamza (Line Manager): sees the due notice on Saif Munir Qureshi's Team page and leaves a note for HR", async (check) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -120,7 +120,7 @@ await step(4, "Hamza (Line Manager): sees the due notice on Ali's Team page and 
   }
 });
 
-await step(5, "HR: sees the Line Manager's note, then extends Ali's probation with a reason", async (check) => {
+await step(5, "HR: sees the Line Manager's note, then extends Saif Munir Qureshi's probation with a reason", async (check) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -137,7 +137,7 @@ await step(5, "HR: sees the Line Manager's note, then extends Ali's probation wi
     // Not "On probation until" alone: the Job form's field label reads the same, before any date.
     await page.getByText(/On probation until \d/).waitFor();
     await snap(page, "hr-ali-extended");
-    check(`Ali's probation is extended to ${FUTURE}`);
+    check(`Saif Munir Qureshi's probation is extended to ${FUTURE}`);
   } finally {
     await context.close();
   }

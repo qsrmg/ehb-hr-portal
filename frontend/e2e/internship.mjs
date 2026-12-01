@@ -60,16 +60,16 @@ async function signIn(page, email) {
 }
 
 let aliId;
-await step(1, "Fixture: HR marks Ali an intern, ending in 60 days", async (check) => {
+await step(1, "Fixture: HR marks Saif Munir Qureshi an intern, ending in 60 days", async (check) => {
   const hr = await apiAs("hr@ehb.local");
   const all = await hr("GET", "/employees?status=ALL");
   aliId = all.find((e) => e.email === "employee@ehb.local").id;
   const saved = await hr("PATCH", `/employees/${aliId}`, { employmentType: "INTERN", internshipEndDate: FUTURE });
   if (saved.employmentType !== "INTERN") throw new Error("Employment type was not saved as INTERN");
-  check(`Ali (#${aliId}) is now recorded as an intern, ending ${FUTURE}`);
+  check(`Saif Munir Qureshi (#${aliId}) is now recorded as an intern, ending ${FUTURE}`);
 });
 
-await step(2, "HR: Ali's record shows Intern with Extend/Convert actions; HR raises an extension", async (check) => {
+await step(2, "HR: Saif Munir Qureshi's record shows Intern with Extend/Convert actions; HR raises an extension", async (check) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -95,7 +95,7 @@ await step(2, "HR: Ali's record shows Intern with Extend/Convert actions; HR rai
   }
 });
 
-await step(3, "Management: approves the extension from Approvals; Ali's end date updates", async (check) => {
+await step(3, "Management: approves the extension from Approvals; Saif Munir Qureshi's end date updates", async (check) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -116,10 +116,10 @@ await step(3, "Management: approves the extension from Approvals; Ali's end date
   const hr = await apiAs("hr@ehb.local");
   const after = await hr("GET", `/employees/${aliId}`);
   if (after.internshipEndDate !== FURTHER_FUTURE) throw new Error(`Expected internship end date ${FURTHER_FUTURE}, got ${after.internshipEndDate}`);
-  check(`Ali's internship end date is now ${FURTHER_FUTURE}`);
+  check(`Saif Munir Qureshi's internship end date is now ${FURTHER_FUTURE}`);
 });
 
-await step(4, "HR raises a conversion to permanent; Management approves; Ali sees it on his own profile", async (check) => {
+await step(4, "HR raises a conversion to permanent; Management approves; Saif Munir Qureshi sees it on his own profile", async (check) => {
   const hrContext = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const hrPage = await hrContext.newPage();
   hrPage.setDefaultTimeout(15000);
@@ -151,7 +151,7 @@ await step(4, "HR raises a conversion to permanent; Management approves; Ali see
     await aliPage.getByText("Converted to permanent").waitFor();
     await aliPage.getByText("Extended to").waitFor();
     await snap(aliPage, "ali-profile-permanent-history");
-    check("Ali sees his own employment type (Permanent) and full decision history, read-only, on his profile");
+    check("Saif Munir Qureshi sees his own employment type (Permanent) and full decision history, read-only, on his profile");
   } finally {
     await aliContext.close();
   }

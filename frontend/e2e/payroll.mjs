@@ -1,5 +1,5 @@
 // Pay slip correction (HR edits a pay slip after upload) browser test, steps 1-5, against the standard
-// seed data (backend/prisma/seed.ts already uploads two months of pay slips for Ali and others).
+// seed data (backend/prisma/seed.ts already uploads two months of pay slips for Saif Munir Qureshi and others).
 // See e2e/README.md. Run it with `npm run e2e`, which gives it a freshly seeded database.
 import fs from "node:fs";
 import path from "node:path";
@@ -79,21 +79,21 @@ async function mailTo(to, subjectStart) {
   throw new Error(`No "${subjectStart}" email for ${to} in Mailpit`);
 }
 
-await step(1, "Fixture: Ali has an uploaded pay slip (from the seed) to correct", async (check) => {
+await step(1, "Fixture: Saif Munir Qureshi has an uploaded pay slip (from the seed) to correct", async (check) => {
   const aliToken = await apiLogin("employee@ehb.local");
   const me = await apiCall(aliToken, "GET", "/employees/me");
   ctx.aliId = me.data.id;
   const hrToken = await apiLogin("hr@ehb.local");
   const slips = await apiCall(hrToken, "GET", `/payroll/payslips?employeeId=${ctx.aliId}`);
-  if (!slips.data.length) throw new Error("Ali has no seeded pay slips");
+  if (!slips.data.length) throw new Error("Saif Munir Qureshi has no seeded pay slips");
   ctx.slip = slips.data[0];
-  check(`Ali's most recent seeded pay slip: ${ctx.slip.monthName} ${ctx.slip.year} (id ${ctx.slip.id}, basic ${ctx.slip.basic})`);
+  check(`Saif Munir Qureshi's most recent seeded pay slip: ${ctx.slip.monthName} ${ctx.slip.year} (id ${ctx.slip.id}, basic ${ctx.slip.basic})`);
 });
 
-await step(2, "HR corrects Ali's pay slip from his employee record, with a reason", async (check) => {
+await step(2, "HR corrects Saif Munir Qureshi's pay slip from his employee record, with a reason", async (check) => {
   await as("hr@ehb.local", async (page) => {
     await page.goto(`${BASE}/admin/employees/${ctx.aliId}`);
-    await page.getByRole("heading", { name: "Ali Raza" }).waitFor();
+    await page.getByRole("heading", { name: "Saif Munir Qureshi" }).waitFor();
     // exact: true, not the sidebar's "Pay slips & tax" nav link, which also matches a plain substring search.
     await page.getByRole("link", { name: "Pay slips", exact: true }).click();
     await page.waitForURL(/\/payslips\?employeeId=/);
@@ -122,26 +122,26 @@ await step(3, "Finance and Admin cannot edit the pay slip or see its history, ev
   check("Finance (Bilal) and Admin (Usman) are refused both the edit and the correction history");
 });
 
-await step(4, "Ali sees the correction on his own pay slip, with the reason but no edit controls", async (check) => {
+await step(4, "Saif Munir Qureshi sees the correction on his own pay slip, with the reason but no edit controls", async (check) => {
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/payslips`);
     await page.getByRole("heading", { name: "Pay slips and tax statement" }).waitFor();
     await visible(page, `Corrected by HR on`);
     await visible(page, "Basic allowance was under-entered on the uploaded sheet.");
     await visible(page, money(ctx.expectedNetPay));
-    if (await page.getByRole("button", { name: "Edit" }).count()) throw new Error("Ali must never see an Edit control on his own pay slip");
+    if (await page.getByRole("button", { name: "Edit" }).count()) throw new Error("Saif Munir Qureshi must never see an Edit control on his own pay slip");
     await snap(page, "ali-sees-correction");
-    check("Ali sees the reason and the corrected net pay, with no Edit button and no old-vs-new breakdown");
+    check("Saif Munir Qureshi sees the reason and the corrected net pay, with no Edit button and no old-vs-new breakdown");
   });
 });
 
-await step(5, "Ali is told by notification, with no amount and no reason in the email", async (check) => {
+await step(5, "Saif Munir Qureshi is told by notification, with no amount and no reason in the email", async (check) => {
   const mail = await mailTo("employee@ehb.local", "Pay slip corrected");
   const detail = await (await fetch(`${MAILPIT}/api/v1/message/${mail.ID}`)).json();
   if (!detail.Text.includes("Open Pay slips to see the details")) throw new Error(`Unexpected email body: ${detail.Text}`);
   if (detail.Text.includes("under-entered")) throw new Error("The reason must never appear in the email");
   if (detail.Text.includes(String(ctx.expectedNetPay)) || detail.Text.includes(String(ctx.slip.basic + 1000))) throw new Error("An amount leaked into the email");
-  check(`Email to Ali: "Pay slip corrected" with no reason and no amount — only "Open Pay slips to see the details"`);
+  check(`Email to Saif Munir Qureshi: "Pay slip corrected" with no reason and no amount — only "Open Pay slips to see the details"`);
 });
 
 await browser.close();

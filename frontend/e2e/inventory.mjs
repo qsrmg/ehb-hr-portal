@@ -313,7 +313,7 @@ await step(9, "Admin issues the spare laptop to the Engineering department (conf
 });
 
 // ---------- 10. Request ----------
-await step(10, "Ali requests a monitor; his line manager and Admin approve; Admin issues one from stock; Ali sees it", async ({ check, shot: s }) => {
+await step(10, "Saif Munir Qureshi requests a monitor; his line manager and Admin approve; Admin issues one from stock; Saif Munir Qureshi sees it", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/requests/new/asset`);
     await selectByText(dropdown(page, "What do you need"), "Monitor");
@@ -343,7 +343,7 @@ await step(10, "Ali requests a monitor; his line manager and Admin approve; Admi
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/inventory`);
     await page.locator("li", { hasText: ITEM.monitor }).getByRole("button", { name: "Confirm I received it" }).waitFor();
-    check("Ali sees the monitor in My Inventory, awaiting his confirmation");
+    check("Saif Munir Qureshi sees the monitor in My Inventory, awaiting his confirmation");
     s(await snap(page, "step10-ali-inventory"));
   });
 });
@@ -379,15 +379,15 @@ await step(11, "Admin downloads the template and imports a file (existing tag, g
 });
 
 // ---------- 12. Team view ----------
-await step(12, "Ali's line manager sees his monitor under Team → Assets, without costs", async ({ check, shot: s }) => {
+await step(12, "Saif Munir Qureshi's line manager sees his monitor under Team → Assets, without costs", async ({ check, shot: s }) => {
   if (!ctx.lineManager) throw new Error("No line manager found in step 10");
   await as(ACCOUNTS[ctx.lineManager], async (page) => {
     await page.goto(`${BASE}/team`);
     await page.getByRole("button", { name: "Assets", exact: true }).click();
     const row = page.locator("tr", { hasText: ITEM.monitor });
-    await row.getByText("Ali Raza").waitFor();
+    await row.getByText("Saif Munir Qureshi").waitFor();
     if (/PKR|\bCost\b/.test(await page.locator("main").innerText())) throw new Error("Costs are visible to the line manager");
-    check(`${ctx.lineManager} sees Ali's monitor, no cost shown`);
+    check(`${ctx.lineManager} sees Saif Munir Qureshi's monitor, no cost shown`);
     s(await snap(page, "step12-team-assets"));
   });
 });

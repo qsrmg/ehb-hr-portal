@@ -101,7 +101,7 @@ async function step(no, name, fn) {
   console.log(`${r.status}  Step ${no}: ${name}${r.error ? `  — ${r.error}` : ""}`);
 }
 
-// Ali holds a laptop and has a personal email on file (for the letters).
+// Saif Munir Qureshi holds a laptop and has a personal email on file (for the letters).
 const admin = await apiAs("admin@ehb.local");
 const hrApi = await apiAs("hr@ehb.local");
 const people = await hrApi("GET", "/employees");
@@ -112,7 +112,7 @@ ctx.laptop = await admin("POST", "/assets", { categoryId: laptopCategory.id, nam
 await admin("POST", `/assets/${ctx.laptop.id}/issue`, { assigneeType: "EMPLOYEE", employeeId: ali.id });
 
 // ---------- 1. Resign ----------
-await step(1, "Ali resigns with a last day before his 60-day notice ends", async ({ check, shot: s }) => {
+await step(1, "Saif Munir Qureshi resigns with a last day before his 60-day notice ends", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/requests`);
     await page.getByRole("link", { name: "Resignation" }).click();
@@ -179,14 +179,14 @@ await step(3, "Ayesha approves with a 50-day shortfall (not waived); exit cleara
     check(`Exit case #${ctx.exit}: IT / Admin, Line Manager, HR pending; Finance waits`);
     s(await snap(page, "step3-exit-case"));
   });
-  await mailTo("admin@ehb.local", "Exit clearance: Ali Raza");
-  await mailTo("manager@ehb.local", "Exit clearance: Ali Raza");
+  await mailTo("admin@ehb.local", "Exit clearance: Saif Munir Qureshi");
+  await mailTo("manager@ehb.local", "Exit clearance: Saif Munir Qureshi");
   await mailTo("employee@ehb.local", "Exit clearance started");
-  check("Emails to Admin, Hamza and Ali");
+  check("Emails to Admin, Hamza and Saif Munir Qureshi");
 });
 
 // ---------- 4. Exit interview ----------
-await step(4, "Ali fills in the optional exit interview; only HR sees the answers", async ({ check, shot: s }) => {
+await step(4, "Saif Munir Qureshi fills in the optional exit interview; only HR sees the answers", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/exits/${ctx.exit}`);
     await dropdown(page, "Main reason for leaving").selectOption("Relocation");
@@ -207,7 +207,7 @@ await step(4, "Ali fills in the optional exit interview; only HR sees the answer
 });
 
 // ---------- 5. IT / Admin ----------
-await step(5, "Usman cannot clear IT / Admin while Ali holds the laptop; after the return he clears it", async ({ check, shot: s }) => {
+await step(5, "Usman cannot clear IT / Admin while Saif Munir Qureshi holds the laptop; after the return he clears it", async ({ check, shot: s }) => {
   await as("admin@ehb.local", async (page) => {
     await page.goto(`${BASE}/exits/${ctx.exit}`);
     const c = clearanceCard(page, "IT_ADMIN");
@@ -234,7 +234,7 @@ await step(6, "Hamza clears Line Manager and Ayesha clears HR; Finance's card op
     if (!fin.includes("Pending")) throw new Error(`Finance: ${fin.join(" | ")}`);
     s(await snap(page, "step6-finance-open"));
   });
-  await mailTo("finance@ehb.local", "Final settlement: Ali Raza");
+  await mailTo("finance@ehb.local", "Final settlement: Saif Munir Qureshi");
   check("Three cards cleared; Finance pending; Bilal emailed");
 });
 
@@ -262,7 +262,7 @@ await step(7, "Bilal records the final settlement with the notice shortfall and 
 });
 
 // ---------- 8. Letters ----------
-await step(8, "Ayesha issues the letters (emailed to Ali's personal email as PDFs); Complete exit waits for the last working day", async ({ check, shot: s }) => {
+await step(8, "Ayesha issues the letters (emailed to Saif Munir Qureshi's personal email as PDFs); Complete exit waits for the last working day", async ({ check, shot: s }) => {
   await as("hr@ehb.local", async (page) => {
     await page.goto(`${BASE}/exits/${ctx.exit}`);
     await visible(page, "More structured training for new joiners.");
@@ -337,7 +337,7 @@ await step(9, "Ayesha starts a termination for Sara (last day yesterday); after 
 });
 
 // ---------- 10. Offboarding checklist and history ----------
-await step(10, "The offboarding checklist is toggled by the item's owner or HR; HR/Finance see the case history, the Line Manager does not; Ali's dashboard shows 'Your exit'", async ({ check, shot: s }) => {
+await step(10, "The offboarding checklist is toggled by the item's owner or HR; HR/Finance see the case history, the Line Manager does not; Saif Munir Qureshi's dashboard shows 'Your exit'", async ({ check, shot: s }) => {
   const itemRow = (card, label) => card.locator("li", { hasText: label });
 
   await as("admin@ehb.local", async (page) => {
@@ -385,7 +385,7 @@ await step(10, "The offboarding checklist is toggled by the item's owner or HR; 
     await page.goto(`${BASE}/dashboard`);
     await visible(page, "Your exit");
     await page.getByText("exit clearance is in progress").waitFor();
-    check("Ali's dashboard shows 'Your exit' while his case is open");
+    check("Saif Munir Qureshi's dashboard shows 'Your exit' while his case is open");
     s(await snap(page, "step10-dashboard-your-exit"));
   });
 });

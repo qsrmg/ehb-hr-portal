@@ -46,9 +46,9 @@ Password for all accounts: `Password@123`
 
 | Email                 | Name            | Roles                    | Use it to test |
 |-----------------------|-----------------|--------------------------|----------------|
-| `employee@ehb.local`  | Ali Raza        | Employee                 | Has late arrivals, a half day, an absence and a missed punch this month |
+| `employee@ehb.local`  | Saif Munir Qureshi | Employee                 | Has late arrivals, a half day, an absence and a missed punch this month |
 | `employee2@ehb.local` | Sara Javed      | Employee                 | Joined April 2026 (pro-rated leave); has approved Annual Leave |
-| `manager@ehb.local`   | Hamza Malik     | Line Manager, HOD        | Approves Ali's and Sara's leave and attendance updates; Team page |
+| `manager@ehb.local`   | Hamza Malik     | Line Manager, HOD        | Approves Saif Munir Qureshi's and Sara's leave and attendance updates; Team page |
 | `hr@ehb.local`        | Ayesha Siddiqui | HR, HOD                  | Employee records, imports, holidays, leave quotas, letters, settings, audit |
 | `finance@ehb.local`   | Bilal Ahmed     | Finance, HOD             | Payroll upload |
 | `admin@ehb.local`     | Usman Tariq     | Admin                    | Read-only employee list |
@@ -56,16 +56,16 @@ Password for all accounts: `Password@123`
 
 ## Test script
 
-1. **Dashboard**: log in as Ali. You should see this month's On Time / Late / Half Day / Absent counts, leave balances, open requests and the latest pay slip.
-2. **Attendance Update**: on *Attendance*, click **Fix** on the last day (missed punch). Enter a check-out time and submit. Log in as Hamza; it appears under *Approvals*. Approve it. Back as Ali, the day shows the corrected status, with the machine values struck through. The original record is kept.
-3. **Leave**: as Ali, apply for Annual Leave over a range that includes a weekend. The form counts working days only and checks the balance and the 3-day notice period. Try Sick Leave for 3+ days without an attachment; it asks for a medical certificate. Hamza approves; the balance drops.
-4. **Return and resubmit**: Hamza returns a request with a comment. Ali sees *Returned*, edits it and resubmits, and the chain restarts.
+1. **Dashboard**: log in as Saif Munir Qureshi. You should see this month's On Time / Late / Half Day / Absent counts, leave balances, open requests and the latest pay slip.
+2. **Attendance Update**: on *Attendance*, click **Fix** on the last day (missed punch). Enter a check-out time and submit. Log in as Hamza; it appears under *Approvals*. Approve it. Back as Saif Munir Qureshi, the day shows the corrected status, with the machine values struck through. The original record is kept.
+3. **Leave**: as Saif Munir Qureshi, apply for Annual Leave over a range that includes a weekend. The form counts working days only and checks the balance and the 3-day notice period. Try Sick Leave for 3+ days without an attachment; it asks for a medical certificate. Hamza approves; the balance drops.
+4. **Return and resubmit**: Hamza returns a request with a comment. Saif Munir Qureshi sees *Returned*, edits it and resubmits, and the chain restarts.
 5. **Leave Without Pay**: needs Line Manager **and** HR approval (two-step chain).
-6. **Letter Request**: Ali requests a Salary Certificate. Ayesha (HR) approves. Ali downloads the PDF letter.
-7. **Attendance import**: as Ayesha, open *Attendance Import* and upload `backend/samples/attendance-daily.csv` or `attendance-punch-log.csv`. Machine ID 999 is reported as unmatched. Ali already has 3 late arrivals, so a late warning appears under *Late Warnings*.
+6. **Letter Request**: Saif Munir Qureshi requests a Salary Certificate. Ayesha (HR) approves. Saif Munir Qureshi downloads the PDF letter.
+7. **Attendance import**: as Ayesha, open *Attendance Import* and upload `backend/samples/attendance-daily.csv` or `attendance-punch-log.csv`. Machine ID 999 is reported as unmatched. Saif Munir Qureshi already has 3 late arrivals, so a late warning appears under *Late Warnings*.
 8. **Payroll**: as Bilal, open *Payroll Upload* and upload `backend/samples/payroll-october-2026.csv` for October 2026. Employees get pay slips (PDF) and a July–June tax statement.
 9. **Employee import**: as Ayesha, open *Employees* and import `backend/samples/employees-google-form.csv`. Codes such as EHB-2026-008 are generated, and the new employees must change the initial password `Welcome@123`.
-10. **Privacy**: as Hamza, open Ali's profile from *Team*. Only work information is shown. As Ayesha, the CNIC, bank and family fields are visible, and the view is logged in *Audit Log*.
+10. **Privacy**: as Hamza, open Saif Munir Qureshi's profile from *Team*. Only work information is shown. As Ayesha, the CNIC, bank and family fields are visible, and the view is logged in *Audit Log*.
 11. **Settings**: as Ayesha, change the late cutoff, Attendance Update limit or reminder interval under *Rules & Settings*.
 
 ## Emails

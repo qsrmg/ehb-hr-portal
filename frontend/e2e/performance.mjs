@@ -61,7 +61,7 @@ const visible = (page, text, opts = {}) => page.getByText(text, opts).first().wa
 const card = (page, title) => page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) });
 const openScorecard = async (page) => {
   await page.goto(`${BASE}/performance/${ctx.scorecard}`);
-  await page.getByRole("heading", { name: new RegExp(`Ali Raza · ${CYCLE}`) }).waitFor();
+  await page.getByRole("heading", { name: new RegExp(`Saif Munir Qureshi · ${CYCLE}`) }).waitFor();
 };
 async function mailTo(to, subjectStart) {
   for (let i = 0; i < 40; i++) {
@@ -129,11 +129,11 @@ await step(2, "HR starts a cycle; everyone eligible gets a scorecard pre-filled 
     await form.getByRole("button", { name: "Start cycle" }).click();
     await page.waitForURL(/\/performance\/cycles\/\d+$/);
     ctx.cycle = Number(/cycles\/(\d+)/.exec(page.url())[1]);
-    const row = page.locator("tr", { hasText: "Ali Raza" });
+    const row = page.locator("tr", { hasText: "Saif Munir Qureshi" });
     await row.getByText("Goal setting").waitFor();
-    ctx.scorecard = Number(/performance\/(\d+)/.exec(await row.getByRole("link", { name: "Ali Raza" }).getAttribute("href"))[1]);
+    ctx.scorecard = Number(/performance\/(\d+)/.exec(await row.getByRole("link", { name: "Saif Munir Qureshi" }).getAttribute("href"))[1]);
     const count = await page.locator("tbody tr").count();
-    check(`Cycle #${ctx.cycle} with ${count} scorecards; Ali's is #${ctx.scorecard}`);
+    check(`Cycle #${ctx.cycle} with ${count} scorecards; Saif Munir Qureshi's is #${ctx.scorecard}`);
     s(await snap(page, "step2-cycle-overview"));
   });
   await mailTo("manager@ehb.local", `Set goals: ${CYCLE}`);
@@ -141,12 +141,12 @@ await step(2, "HR starts a cycle; everyone eligible gets a scorecard pre-filled 
 });
 
 // ---------- 3. Goals ----------
-await step(3, "Hamza adjusts Ali's goals (from the template) and sends them", async ({ check, shot: s }) => {
+await step(3, "Hamza adjusts Saif Munir Qureshi's goals (from the template) and sends them", async ({ check, shot: s }) => {
   await as("manager@ehb.local", async (page) => {
     await page.goto(`${BASE}/performance`);
     await page.getByRole("button", { name: "My team" }).click();
-    await page.locator("tr", { hasText: "Ali Raza" }).getByText("Set the goals").waitFor();
-    await page.locator("tr", { hasText: "Ali Raza" }).getByRole("link", { name: "Ali Raza" }).click();
+    await page.locator("tr", { hasText: "Saif Munir Qureshi" }).getByText("Set the goals").waitFor();
+    await page.locator("tr", { hasText: "Saif Munir Qureshi" }).getByRole("link", { name: "Saif Munir Qureshi" }).click();
     const goals = card(page, "Set the goals");
     if ((await goals.getByLabel("Title of KPI 1").inputValue()) !== KPIS[0].title) throw new Error("The scorecard did not start from the template");
     check("Goals start from the Engineering template");
@@ -154,15 +154,15 @@ await step(3, "Hamza adjusts Ali's goals (from the template) and sends them", as
     await goals.getByRole("button", { name: "Save goals" }).click();
     await goals.getByText("Saved.").waitFor();
     s(await snap(page, "step3-set-goals"));
-    await goals.getByRole("button", { name: "Send to Ali" }).click();
-    await visible(page, "Goals sent to Ali.");
+    await goals.getByRole("button", { name: "Send to Saif Munir Qureshi" }).click();
+    await visible(page, "Goals sent to Saif Munir Qureshi.");
     check("Target changed to 95% and goals sent");
   });
   await mailTo("employee@ehb.local", `Your goals for ${CYCLE}`);
 });
 
 // ---------- 4. Acknowledge + check-in ----------
-await step(4, "Ali acknowledges the goals (agreed at once: Hamza is also the HOD) and adds a check-in note", async ({ check, shot: s }) => {
+await step(4, "Saif Munir Qureshi acknowledges the goals (agreed at once: Hamza is also the HOD) and adds a check-in note", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await page.goto(`${BASE}/performance`);
     await page.getByRole("link", { name: new RegExp(CYCLE) }).click();
@@ -180,7 +180,7 @@ await step(4, "Ali acknowledges the goals (agreed at once: Hamza is also the HOD
 });
 
 // ---------- 5. Self-review ----------
-await step(5, "Ali submits the self-review", async ({ check, shot: s }) => {
+await step(5, "Saif Munir Qureshi submits the self-review", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await openScorecard(page);
     const form = card(page, "Your self-review");
@@ -200,7 +200,7 @@ await step(5, "Ali submits the self-review", async ({ check, shot: s }) => {
 await step(6, "Hamza rates the KPIs and submits for sign-off; Admin and Finance cannot see the ratings", async ({ check, shot: s }) => {
   await as("manager@ehb.local", async (page) => {
     await openScorecard(page);
-    const form = card(page, "Rate Ali's KPIs");
+    const form = card(page, "Rate Saif Munir Qureshi's KPIs");
     for (const [i, k] of KPIS.entries()) await form.getByLabel(`Your rating for ${k.title}`).selectOption(String([5, 4, 3][i]));
     await form.getByLabel("Your overall comment").fill("Excellent delivery; keep building cloud skills.");
     await form.getByText("Weighted score: 4.30").waitFor();
@@ -240,11 +240,11 @@ await step(7, "Ayesha calibrates one rating with a reason, approves the sign-off
     check("Rating 3 → 4 with the reason; sign-off approved");
   });
   await mailTo("employee@ehb.local", "Your performance result is ready");
-  check("Ali is emailed that his result is ready");
+  check("Saif Munir Qureshi is emailed that his result is ready");
 });
 
 // ---------- 8. Appeal ----------
-await step(8, "Ali sees 4.50 Outstanding with the history, appeals once; Ayesha decides (result kept)", async ({ check, shot: s }) => {
+await step(8, "Saif Munir Qureshi sees 4.50 Outstanding with the history, appeals once; Ayesha decides (result kept)", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await openScorecard(page);
     const result = page.getByRole("region", { name: "Result" });
@@ -270,7 +270,7 @@ await step(8, "Ali sees 4.50 Outstanding with the history, appeals once; Ayesha 
 });
 
 // ---------- 9. Acknowledge, PDF, overview ----------
-await step(9, "Ali acknowledges and downloads the PDF; HR's overview shows the released rating", async ({ check, shot: s }) => {
+await step(9, "Saif Munir Qureshi acknowledges and downloads the PDF; HR's overview shows the released rating", async ({ check, shot: s }) => {
   await as("employee@ehb.local", async (page) => {
     await openScorecard(page);
     if (await page.getByRole("button", { name: "Appeal", exact: true }).count()) throw new Error("A second appeal is offered");

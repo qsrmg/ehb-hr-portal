@@ -102,12 +102,12 @@ async function seed() {
   const people: Person[] = [
     { key: "imran", name: "Imran Qureshi", dept: "Management", designation: "Chief Executive Officer", grade: "G10", joined: "2021-01-04", roles: ["MANAGEMENT", "HOD"], gender: "MALE", gross: 950000 },
     { key: "ayesha", name: "Ayesha Siddiqui", dept: "Human Resources", designation: "HR Manager", grade: "G8", joined: "2021-03-01", roleSince: "2023-07-01", manager: "imran", roles: ["HR", "HOD"], gender: "FEMALE", gross: 380000 },
-    { key: "nida", name: "Nida Farooq", dept: "Human Resources", designation: "HR Executive", grade: "G5", joined: "2023-09-11", manager: "ayesha", roles: ["HR"], gender: "FEMALE", gross: 165000 },
+    { key: "nida", name: "Qaiser Javed", dept: "Human Resources", designation: "HR Executive", grade: "G5", joined: "2023-09-11", manager: "ayesha", roles: ["HR"], gender: "FEMALE", gross: 165000 },
     { key: "bilal", name: "Bilal Ahmed", dept: "Finance", designation: "Finance Manager", grade: "G8", joined: "2021-05-17", manager: "imran", roles: ["FINANCE", "HOD"], gender: "MALE", gross: 370000 },
     { key: "sana", name: "Sana Mirza", dept: "Finance", designation: "Accountant", grade: "G5", joined: "2022-10-03", manager: "bilal", roles: ["FINANCE"], gender: "FEMALE", gross: 170000 },
     { key: "usman", name: "Usman Tariq", dept: "Administration", designation: "Admin Officer", grade: "G5", joined: "2022-02-14", manager: "imran", roles: ["ADMIN", "HOD"], gender: "MALE", gross: 155000 },
     { key: "hamza", name: "Hamza Malik", dept: "Engineering", designation: "Engineering Manager", grade: "G8", joined: "2021-08-02", roleSince: "2024-01-01", manager: "imran", roles: ["LINE_MANAGER", "HOD"], gender: "MALE", gross: 480000 },
-    { key: "ali", name: "Ali Raza", dept: "Engineering", designation: "Senior Software Engineer", grade: "G6", joined: "2022-06-06", roleSince: "2025-01-01", manager: "hamza", gender: "MALE", gross: 290000 },
+    { key: "ali", name: "Saif Munir Qureshi", dept: "Engineering", designation: "Senior Software Engineer", grade: "G6", joined: "2022-06-06", roleSince: "2025-01-01", manager: "hamza", gender: "MALE", gross: 290000 },
     { key: "zainab", name: "Zainab Hussain", dept: "Engineering", designation: "Frontend Developer", grade: "G5", joined: "2023-04-10", manager: "hamza", gender: "FEMALE", gross: 210000 },
     { key: "sara", name: "Sara Javed", dept: "Engineering", designation: "QA Engineer", grade: "G4", joined: ymd(addDays(toDate(today), -120)), manager: "hamza", gender: "FEMALE", gross: 150000, probationUntil: ymd(addDays(toDate(today), 60)) },
     { key: "fahad", name: "Fahad Khan", dept: "Sales & Marketing", designation: "Sales & Marketing Manager", grade: "G7", joined: "2022-01-17", manager: "imran", roles: ["LINE_MANAGER", "HOD"], gender: "MALE", gross: 340000 },
@@ -128,7 +128,7 @@ async function seed() {
         joiningDate: toDate(p.joined), roleSince: p.roleSince ? toDate(p.roleSince) : null, probationEndDate: p.probationUntil ? toDate(p.probationUntil) : null,
         managerId: p.manager ? id[p.manager] : null, gender: p.gender, machineId: String(1000 + seq),
         grossSalary: p.gross, basicSalary: Math.round(p.gross * 0.6),
-        phone: `0300-${String(4100000 + seq * 7341).slice(0, 7)}`, personalEmail: `${p.key}.${p.name.split(" ")[1]!.toLowerCase()}@example.com`,
+        phone: `0300-${String(4100000 + seq * 7341).slice(0, 7)}`, personalEmail: `${p.key}.${(p.name.split(" ")[1] ?? p.name).toLowerCase()}@example.com`,
         address: "Lahore, Pakistan", cnic: `35202-${String(4100000 + seq * 9137).slice(0, 7)}-${seq % 10}`,
         bankName: seq % 2 ? "Meezan Bank" : "HBL", bankAccount: `0${String(10000000 + seq * 48271).slice(0, 8)}`,
         emergencyContactName: "Family contact", emergencyContactPhone: "0321-5550000",
@@ -274,13 +274,13 @@ async function seed() {
   const approve = async (key: string, requestId: number, body: Record<string, unknown> = {}) => (await as(key))("POST", `/requests/${requestId}/approve`, body);
 
   try {
-    // Leave: Ali's casual leave waits for Hamza; Maryam's annual leave waits for Fahad; Hina's is approved.
+    // Leave: Saif Munir Qureshi's casual leave waits for Hamza; Maryam's annual leave waits for Fahad; Hina's is approved.
     await (await as("ali"))("POST", "/requests/leave", { leaveTypeId: leaveType("CL").id, startDate: workdayFromToday(5), endDate: workdayFromToday(5), reason: "Doctor's appointment for my father" });
     await (await as("maryam"))("POST", "/requests/leave", { leaveTypeId: al.id, startDate: workdayFromToday(15), endDate: workdayFromToday(17), reason: "Family trip to Murree" });
     const hinaLeave = await (await as("hina"))("POST", "/requests/leave", { leaveTypeId: leaveType("CL").id, startDate: workdayFromToday(3), endDate: workdayFromToday(3), reason: "Personal errand" });
     await approve("imran", hinaLeave.id, { comment: "Approved" });
 
-    // Expense claim: Ali, two local expenses (one with a receipt), waiting for Hamza.
+    // Expense claim: Saif Munir Qureshi, two local expenses (one with a receipt), waiting for Hamza.
     const cat = async (name: string) => (await prisma.expenseCategory.findFirstOrThrow({ where: { name } })).id;
     const receipt = await new Promise<Buffer>((resolve) => {
       const doc = new PDFDocument({ size: "A6", margin: 30 });
@@ -353,9 +353,9 @@ async function seed() {
     await approve("hamza", resignation.id, { earlyRelease: true, comment: "Agreed; handover plan is in place" });
     await approve("ayesha", resignation.id, { comment: "Approved" });
     const exitCase = await prisma.exitCase.findFirstOrThrow({ where: { requestId: resignation.id } });
-    await (await as("hamza"))("POST", `/exits/${exitCase.id}/clearances/line_manager/clear`, { comment: "Handover to Ali completed" });
+    await (await as("hamza"))("POST", `/exits/${exitCase.id}/clearances/line_manager/clear`, { comment: "Handover to Saif Munir Qureshi completed" });
 
-    // Performance: department templates, a cycle starting next month at goal setting; Ali's goals already sent.
+    // Performance: department templates, a cycle starting next month at goal setting; Saif Munir Qureshi's goals already sent.
     const hr = await as("ayesha");
     const templates: Record<string, { perspective: string; title: string; measure: string; target: string; weight: number }[]> = {
       Engineering: [

@@ -312,7 +312,7 @@ async function apiAs(email) {
 }
 
 await step("pages", "10 most-used signed-in pages in the dark theme: screenshots at 1366px, text contrast at least 4.5:1", async (check) => {
-  // A leave request from Ali waiting with Hamza, so the request page shows the approver's decision form.
+  // A leave request from Saif Munir Qureshi waiting with Hamza, so the request page shows the approver's decision form.
   const ali = await apiAs("employee@ehb.local");
   const types = await ali("GET", "/leave/types");
   const casual = types.find((t) => t.code === "CL") ?? types[0];

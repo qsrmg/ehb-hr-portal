@@ -359,15 +359,15 @@ await step(11, "A second posting requiring a Bachelor's degree: the gate blocks 
   if (cleared.eligibility.length) throw new Error(`Still blocked after verifying: ${cleared.eligibility.join("; ")}`);
   check("A verified Bachelor's degree on file clears the block");
 
-  // Ali has no qualification on record; HR raises an exception instead. Only HR may raise it, only
+  // Saif Munir Qureshi has no qualification on record; HR raises an exception instead. Only HR may raise it, only
   // Management may approve it, and the grant is never shown to the employee beyond "you can now apply".
   // (Not Usman: his internal move in step 10 reset his own months-in-role clock, which would block him for an
-  // unrelated reason; Ali has not been touched by this spec and has no other eligibility problem.)
+  // unrelated reason; Saif Munir Qureshi has not been touched by this spec and has no other eligibility problem.)
   const ali = await (await apiAs("employee@ehb.local"))("GET", "/employees/me");
   const refusedRaise = await apiAsStatus("manager@ehb.local", "POST", "/hiring/qualification-exceptions", { employeeId: ali.id, requisitionId: draft.id, note: "Should be refused" });
   if (refusedRaise.status !== 403) throw new Error(`Hamza (not HR) raising an exception: expected 403, got ${refusedRaise.status}`);
   const exception = await hr("POST", "/hiring/qualification-exceptions", { employeeId: ali.id, requisitionId: draft.id, note: "12 years of equivalent professional experience, strong interview." });
-  check("Hamza (not HR) is refused raising an exception; HR raises one for Ali");
+  check("Hamza (not HR) is refused raising an exception; HR raises one for Saif Munir Qureshi");
 
   const refusedApprove = await apiAsStatus("finance@ehb.local", "POST", `/requests/${exception.id}/approve`, {});
   if (refusedApprove.status !== 403) throw new Error(`Bilal (Finance, not Management) approving: expected 403, got ${refusedApprove.status}`);
@@ -375,7 +375,7 @@ await step(11, "A second posting requiring a Bachelor's degree: the gate blocks 
 
   await as("ceo@ehb.local", async (page) => {
     await page.goto(`${BASE}/requests/${exception.id}`);
-    await visible(page, "Ali Raza");
+    await visible(page, "Saif Munir Qureshi");
     await visible(page, "12 years of equivalent professional experience");
     s(await snap(page, "step11-exception-request"));
     await page.getByRole("button", { name: "Approve", exact: true }).click();
@@ -384,7 +384,7 @@ await step(11, "A second posting requiring a Bachelor's degree: the gate blocks 
   check("Imran (Management) sees HR's note and approves it from the request page");
 
   const aliCleared = await (await apiAs("employee@ehb.local"))("GET", `/hiring/jobs/${draft.id}`);
-  if (aliCleared.eligibility.length) throw new Error(`Ali still blocked after the exception: ${aliCleared.eligibility.join("; ")}`);
+  if (aliCleared.eligibility.length) throw new Error(`Saif Munir Qureshi still blocked after the exception: ${aliCleared.eligibility.join("; ")}`);
   const audited = await hr("GET", "/audit?entity=QualificationException&action=GRANT");
   if (!audited.total) throw new Error("No audit entry for the grant");
   check("The exception clears Usman's block for this posting; the grant is audited (§13)");

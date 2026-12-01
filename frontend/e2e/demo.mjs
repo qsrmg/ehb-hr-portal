@@ -66,7 +66,7 @@ async function step(no, name, fn) {
   console.log(`${r.status}  Step ${no}: ${name}${r.error ? `  — ${r.error}` : ""}`);
 }
 
-// ---------------- Part 1: Employee (Ali) ----------------
+// ---------------- Part 1: Employee (Saif Munir Qureshi) ----------------
 await step("1.1", "Landing page and sign-in", async (check) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
@@ -80,7 +80,7 @@ await step("1.1", "Landing page and sign-in", async (check) => {
   check("Landing page → Sign In");
 });
 
-await step("1.2", "Ali: dashboard, attendance, leave, pay slips, policies, inventory", async (check) => {
+await step("1.2", "Saif Munir Qureshi: dashboard, attendance, leave, pay slips, policies, inventory", async (check) => {
   await as("ali", async (page) => {
     await visible(page, "My pending requests");
     const pending = await kpiText(page, "My pending requests");
@@ -106,7 +106,7 @@ await step("1.2", "Ali: dashboard, attendance, leave, pay slips, policies, inven
 });
 
 // ---------------- Part 2: Manager (Hamza) ----------------
-await step("2.1", "Hamza: 2 tasks waiting; approves Ali's leave from the dashboard and the expense claim", async (check) => {
+await step("2.1", "Hamza: 2 tasks waiting; approves Saif Munir Qureshi's leave from the dashboard and the expense claim", async (check) => {
   await as("hamza", async (page) => {
     const tasks = await kpiText(page, "Waiting for your approval");
     if (!/\b2\b/.test(tasks) || !tasks.includes("Needs your decision")) throw new Error(`Expected 2 tasks needing a decision, got: ${tasks}`);
@@ -152,7 +152,7 @@ await step("3.1", "Ayesha: HR dashboard, employee record, late warnings, leave t
 });
 
 // ---------------- Part 4: Phase 2 tour ----------------
-await step("4.1", "Bilal (Finance): approves Ali's expense claim and marks it paid", async (check) => {
+await step("4.1", "Bilal (Finance): approves Saif Munir Qureshi's expense claim and marks it paid", async (check) => {
   await as("bilal", async (page) => {
     await go(page, "/approvals", "Approvals");
     await page.getByRole("link", { name: /Expense Claim/ }).first().click();
@@ -180,7 +180,7 @@ await step("4.3", "Ayesha: Zainab's exit clearance, performance cycle, internal 
   await as("ayesha", async (page) => {
     await go(page, "/exits", /Exit clearance/i);
     await page.getByRole("link", { name: "Zainab Hussain" }).click();
-    await visible(page, "Handover to Ali completed");
+    await visible(page, "Handover to Saif Munir Qureshi completed");
     await visible(page, "Return: Dell Latitude 5440");
     await snap(page, "ayesha-exit");
     check("Zainab: Line Manager cleared; laptop and email still to collect");
@@ -199,7 +199,7 @@ await step("4.3", "Ayesha: Zainab's exit clearance, performance cycle, internal 
   });
 });
 
-await step("4.4", "Sara: laptop awaiting confirmation; Ali: goals to acknowledge; Maryam: missed punch", async (check) => {
+await step("4.4", "Sara: laptop awaiting confirmation; Saif Munir Qureshi: goals to acknowledge; Maryam: missed punch", async (check) => {
   await as("sara", async (page) => {
     await go(page, "/inventory", /inventory/i);
     await page.getByRole("button", { name: "Confirm I received it" }).waitFor();
@@ -215,7 +215,7 @@ await step("4.4", "Sara: laptop awaiting confirmation; Ali: goals to acknowledge
     await visible(page, "Absent");
     await snap(page, "maryam-attendance");
   });
-  check("Sara confirms her laptop; Ali reads his goals; Maryam's missed punch shows");
+  check("Sara confirms her laptop; Saif Munir Qureshi reads his goals; Maryam's missed punch shows");
 });
 
 await browser.close();

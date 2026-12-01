@@ -12,8 +12,8 @@ const BASE = env.E2E_BASE_URL ?? "http://localhost:3000";
 const API = env.E2E_API_URL ?? "http://localhost:5000/api";
 const PASSWORD = env.E2E_PASSWORD ?? "Password@123";
 const HR = env.E2E_HR_EMAIL ?? "hr@ehb.local";
-const MANAGER = env.E2E_MANAGER_EMAIL ?? "manager@ehb.local"; // Hamza Malik, Line Manager/HOD of Ali and Sara
-const EMPLOYEE = env.E2E_EMPLOYEE_EMAIL ?? "employee@ehb.local"; // Ali Raza
+const MANAGER = env.E2E_MANAGER_EMAIL ?? "manager@ehb.local"; // Hamza Malik, Line Manager/HOD of Saif Munir Qureshi and Sara
+const EMPLOYEE = env.E2E_EMPLOYEE_EMAIL ?? "employee@ehb.local"; // Saif Munir Qureshi
 const EMPLOYEE2 = env.E2E_EMPLOYEE2_EMAIL ?? "employee2@ehb.local"; // Sara Javed, also Hamza's report
 const FINANCE = env.E2E_FINANCE_EMAIL ?? "finance@ehb.local";
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../test-screenshots/tasks");
@@ -85,7 +85,7 @@ await step(1, "Employee: creates a task for themselves, moves it with the keyboa
 
   await page.getByRole("button", { name: "Create task" }).click();
   await page.getByRole("dialog").getByLabel("Title").fill("Finish onboarding checklist");
-  // Only Ali himself is offered as assignee — there is no way, via this form, to pick anyone else.
+  // Only Saif Munir Qureshi himself is offered as assignee — there is no way, via this form, to pick anyone else.
   const assigneeOptions = await page.getByRole("dialog").getByLabel("Assignee").locator("option").allTextContents();
   if (assigneeOptions.length !== 1) throw new Error(`Expected only "self" as an assignee option, got: ${assigneeOptions.join(", ")}`);
   check("The create form offers only the employee themselves as assignee");
@@ -100,7 +100,7 @@ await step(1, "Employee: creates a task for themselves, moves it with the keyboa
   check("The card moved via the keyboard-operable Move-to select, not drag-and-drop");
   await snap(page, "employee-moved-to-todo");
 
-  // Confirm via the API that Ali genuinely cannot assign to Sara (not merely that the UI doesn't offer it).
+  // Confirm via the API that Saif Munir Qureshi genuinely cannot assign to Sara (not merely that the UI doesn't offer it).
   const forbidden = await apiCall(page, "POST", "/tasks", { title: "Should be rejected", assigneeId: 999999 });
   if (forbidden.status !== 403 && forbidden.status !== 404) throw new Error(`Expected a 403 (or 404 if the id doesn't exist), got ${forbidden.status}`);
   check("Attempting to assign to someone else is rejected by the backend, not just hidden by the UI");
@@ -121,10 +121,10 @@ await step(2, "Line Manager: creates and assigns within the team; cannot assign 
 
   await page.getByRole("button", { name: "Create task" }).click();
   await page.getByRole("dialog").getByLabel("Title").fill("Review Q1 budget");
-  await page.getByRole("dialog").getByLabel("Assignee").selectOption({ label: "Ali Raza" });
+  await page.getByRole("dialog").getByLabel("Assignee").selectOption({ label: "Saif Munir Qureshi" });
   await page.getByRole("dialog").getByRole("button", { name: "Create task" }).click();
   await page.getByText("Review Q1 budget").waitFor();
-  check("Hamza assigned a task to his direct report Ali");
+  check("Hamza assigned a task to his direct report Saif Munir Qureshi");
   await snap(page, "manager-assigned-to-team");
 
   const financeUser = await apiCall(page, "GET", "/employees?q=Bilal");
@@ -171,11 +171,11 @@ await step(4, "A notification is created when a task is assigned; an unauthorise
   check("Sara was notified that a task was assigned to her");
   await snap(page, "sara-notified");
 
-  // Sara cannot move Ali's task (not hers, not her team's).
+  // Sara cannot move Saif Munir Qureshi's task (not hers, not her team's).
   if (aliTaskId) {
     const rejected = await apiCall(page, "PATCH", `/tasks/${aliTaskId}`, { status: "TODO" });
     if (rejected.status !== 403 && rejected.status !== 404) throw new Error(`Expected 403/404, got ${rejected.status}`);
-    check("Sara cannot move Ali's task");
+    check("Sara cannot move Saif Munir Qureshi's task");
   }
   await context.close();
 });

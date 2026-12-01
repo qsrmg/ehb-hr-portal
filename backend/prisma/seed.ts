@@ -50,7 +50,7 @@ async function main() {
   const fin = await emp({ email: "finance@ehb.local", fullName: "Bilal Ahmed", roles: ["FINANCE", "HOD"], departmentId: finDept.id, designation: "Finance Manager", joiningDate: "2023-03-01", managerId: ceo.id, gender: "MALE", gross: 340000, machineId: "102" });
   const adm = await emp({ email: "admin@ehb.local", fullName: "Usman Tariq", roles: ["ADMIN"], departmentId: adminDept.id, designation: "Admin Officer", joiningDate: "2024-01-15", managerId: ceo.id, gender: "MALE", gross: 150000, machineId: "103" });
   const mgr = await emp({ email: "manager@ehb.local", fullName: "Hamza Malik", roles: ["LINE_MANAGER", "HOD"], departmentId: eng.id, designation: "Engineering Manager", joiningDate: "2023-06-01", managerId: ceo.id, gender: "MALE", gross: 450000, machineId: "104" });
-  const ali = await emp({ email: "employee@ehb.local", fullName: "Ali Raza", roles: [], departmentId: eng.id, designation: "Software Engineer", joiningDate: "2025-03-01", managerId: mgr.id, gender: "MALE", gross: 220000, machineId: "105" });
+  const ali = await emp({ email: "employee@ehb.local", fullName: "Saif Munir Qureshi", roles: [], departmentId: eng.id, designation: "Software Engineer", joiningDate: "2025-03-01", managerId: mgr.id, gender: "MALE", gross: 220000, machineId: "105" });
   const sara = await emp({ email: "employee2@ehb.local", fullName: "Sara Javed", roles: [], departmentId: eng.id, designation: "QA Engineer", joiningDate: "2026-04-15", managerId: mgr.id, gender: "FEMALE", gross: 160000, machineId: "106" });
 
   await prisma.department.update({ where: { id: hrDept.id }, data: { hodId: hr.id } });
@@ -103,7 +103,7 @@ async function main() {
   const records: { employeeId: number; date: Date; checkIn: number | null; checkOut: number | null }[] = [];
   for (const [i, d] of workdays.entries()) {
     for (const e of [ceo, hr, fin, adm, mgr]) records.push({ employeeId: e.id, date: d, checkIn: t(8, 50 + (i % 5)), checkOut: t(17, 40 + (i % 15)) });
-    // Ali: three late arrivals, one half day, one absence and a missed punch on the last day (to test Attendance Update)
+    // Saif Munir Qureshi: three late arrivals, one half day, one absence and a missed punch on the last day (to test Attendance Update)
     const n = workdays.length;
     if (i === n - 1) records.push({ employeeId: ali.id, date: d, checkIn: t(9, 10), checkOut: null });
     else if (i === n - 4) { /* absent: no record */ }
