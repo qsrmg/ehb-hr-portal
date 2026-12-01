@@ -88,7 +88,7 @@ export function DashboardPreview() {
 
               <div className={tile} style={{ "--i": 4 } as React.CSSProperties}>
                 <div className="flex items-center gap-1.5 text-[10px] text-slate-500"><CalendarDays className="h-3 w-3" /> Leave balance</div>
-                <div className="mt-2 flex justify-between"><span>Annual</span><span className="font-bold"><CountUp value={12} /> days</span></div>
+                <div className="mt-2 flex justify-between"><span>Annual</span><span className="font-bold"><CountUp value={10} /> days</span></div>
                 <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-200"><div className="grow-x h-full w-[72%] rounded-full bg-primary" style={{ "--d": 400 } as React.CSSProperties} /></div>
                 <div className="mt-2 flex justify-between"><span>Sick</span><span className="font-bold"><CountUp value={6} /> days</span></div>
                 <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-200"><div className="grow-x h-full w-[55%] rounded-full bg-sun" style={{ "--d": 550 } as React.CSSProperties} /></div>

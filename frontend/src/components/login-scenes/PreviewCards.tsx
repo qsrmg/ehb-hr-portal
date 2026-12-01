@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 
 /**
  * The sign-in page's "capability preview" row: three small illustrations of what the portal does. Every
- * number here (100%, 14 days, 26 Nov) is a fixed sample value, not fetched from anywhere — this page never
+ * number here (100%, 10 days, 26 Nov) is a fixed sample value, not fetched from anywhere — this page never
  * calls the API before sign-in. The row is marked as a sample for sighted users (the caption) and for
  * assistive tech (each card is `role="img"` with one short text alternative; the graphics inside are
  * `aria-hidden`). CSS-only 3D tilt (perspective + rotate, max ~3deg) with a small hover lift; no WebGL.
@@ -74,7 +74,7 @@ export function PreviewCards() {
           <div className="mt-3 space-y-1.5">
             <div className="flex items-center justify-between gap-1.5 rounded-lg bg-mist px-2 py-1.5">
               <span className="inline-flex min-w-0 items-center gap-1 truncate text-[9.5px] text-slate-600"><Plane className="h-3 w-3 shrink-0" aria-hidden="true" /> Leave Balance</span>
-              <span className="shrink-0 text-[9.5px] font-bold text-ink-950">14 days</span>
+              <span className="shrink-0 text-[9.5px] font-bold text-ink-950">10 days</span>
             </div>
             <div className="flex items-center justify-between gap-1.5 rounded-lg bg-mist px-2 py-1.5">
               <span className="inline-flex min-w-0 items-center gap-1 truncate text-[9.5px] text-slate-600"><Wallet className="h-3 w-3 shrink-0" aria-hidden="true" /> Next Payroll</span>
