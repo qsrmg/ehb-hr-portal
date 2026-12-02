@@ -22,7 +22,7 @@ const STATUS_TONE: Record<string, { icon: typeof CheckCircle2; tile: string }> =
  * event for a pay slip download, so that kind of line never appears. */
 export function RecentActivity({ rows }: { rows: ActivityRow[] }) {
   return (
-    <GlassCard title="Recent activity" actions={<Link href="/requests" className="text-sm font-semibold text-accent hover:underline">All requests</Link>}>
+    <GlassCard title="Recent activity" icon="eye" actions={<Link href="/requests" className="text-sm font-semibold text-accent hover:underline">All requests</Link>}>
       {rows.length === 0 ? (
         <Empty>No recent activity yet.</Empty>
       ) : (
@@ -31,17 +31,19 @@ export function RecentActivity({ rows }: { rows: ActivityRow[] }) {
             const tone = STATUS_TONE[r.status] ?? STATUS_TONE.PENDING;
             const Icon = tone.icon;
             return (
-              <li key={r.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone.tile}`}>
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-charcoal">
-                    {r.typeLabel} {STATUS_VERB[r.status] ?? r.status.toLowerCase()}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">{r.title}</p>
-                </div>
-                <span className="shrink-0 text-xs text-slate-400">{fmtDateTime(r.updatedAt)}</span>
+              <li key={r.id}>
+                <Link href={`/requests/${r.id}`} className="group flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:bg-slate-50">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone.tile}`}>
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-charcoal">
+                      {r.typeLabel} {STATUS_VERB[r.status] ?? r.status.toLowerCase()}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">{r.title}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-400">{fmtDateTime(r.updatedAt)}</span>
+                </Link>
               </li>
             );
           })}

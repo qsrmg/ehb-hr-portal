@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Empty, Table, Td } from "@/components/ui";
+import { EmptyState, Table, Td } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { GlassCard } from "./GlassCard";
 import { fmtDate } from "@/lib/format";
 
@@ -25,9 +26,14 @@ const STATUS_LABEL: Record<string, string> = {
  * existing /requests data, restyled with the brief's status colours. Every row still links to the request. */
 export function RequestsPanel({ rows }: { rows: RequestRow[] }) {
   return (
-    <GlassCard title="My requests" actions={<Link href="/requests" className="text-sm font-semibold text-accent hover:underline">All requests</Link>}>
+    <GlassCard title="My requests" icon="clipboard" actions={<Link href="/requests" className="text-sm font-semibold text-accent hover:underline">All requests</Link>}>
       {rows.length === 0 ? (
-        <Empty>You have not submitted any requests yet.</Empty>
+        <EmptyState
+          icon={<Icon name="clipboard" className="h-5 w-5" />}
+          title="No requests yet"
+          line="Leave, attendance updates, expense claims and more all start here."
+          action={<Link href="/requests/new/leave" className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(37,99,235,.55)] transition hover:bg-primary-hover">Apply for leave</Link>}
+        />
       ) : (
         <Table head={["Request", "Type", "Updated", "Status", "With", ""]} empty="No requests to show">
           {rows.map((r) => {

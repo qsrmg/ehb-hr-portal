@@ -46,7 +46,7 @@ export function LeaveDoughnut({ balances }: { balances: LeaveBalance[] }) {
   ).list;
 
   return (
-    <GlassCard title="Leave balance" actions={<Link href="/leave" className="text-sm font-semibold text-accent hover:underline">Details</Link>}>
+    <GlassCard title="Leave balance" icon="layers" actions={<Link href="/leave" className="text-sm font-semibold text-accent hover:underline">Details</Link>}>
       {rows.length === 0 ? (
         <Empty>No leave quotas apply to your record.</Empty>
       ) : (
@@ -85,7 +85,7 @@ export function LeaveDoughnut({ balances }: { balances: LeaveBalance[] }) {
               const entitledTotal = s.entitled + s.carriedForward;
               const usedPct = entitledTotal ? Math.min(100, ((entitledTotal - (s.available ?? 0)) / entitledTotal) * 100) : 0;
               return (
-                <div key={s.leaveTypeId}>
+                <Link key={s.leaveTypeId} href="/leave" className="-mx-2 block rounded-lg px-2 py-0.5 transition hover:bg-slate-50">
                   <div className="flex items-baseline justify-between gap-2 text-sm">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
                       <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />
@@ -99,7 +99,7 @@ export function LeaveDoughnut({ balances }: { balances: LeaveBalance[] }) {
                       style={{ width: `${animated * usedPct}%`, background: s.color }}
                     />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>

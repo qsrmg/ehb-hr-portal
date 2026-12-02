@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Alert, Card, PageHeader, Select, Spinner } from "@/components/ui";
 import { RequestList, type RequestSummary } from "@/components/RequestList";
 import { useApi } from "@/lib/useApi";
+
+const VALID_STATUSES = new Set(["PENDING", "RETURNED", "APPROVED", "REJECTED", "CANCELLED"]);
 
 const NEW_REQUEST_TYPES = [
   ["leave", "Leave"],
@@ -37,7 +40,9 @@ function NewRequestPills() {
 }
 
 export default function MyRequestsPage() {
-  const [status, setStatus] = useState("");
+  const searchParams = useSearchParams();
+  const initialStatus = searchParams.get("status") ?? "";
+  const [status, setStatus] = useState(VALID_STATUSES.has(initialStatus) ? initialStatus : "");
   const { data, loading, error } = useApi<RequestSummary[]>(`/requests/mine${status ? `?status=${status}` : ""}`);
   return (
     <div className="space-y-6">

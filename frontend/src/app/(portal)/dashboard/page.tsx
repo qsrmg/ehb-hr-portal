@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Calendar as CalendarIcon, CheckSquare, ClipboardList, LogOut, ShieldAlert, TrendingUp, UserCheck, Users } from "lucide-react";
-import { Alert, Empty, Spinner } from "@/components/ui";
+import { Alert, EmptyState, Spinner } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { GlassCard } from "@/components/dashboard/GlassCard";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { AttendanceAnalytics, type AttendanceDay, type AttendanceSummary } from "@/components/dashboard/AttendanceAnalytics";
@@ -12,7 +13,7 @@ import { LeaveDoughnut, type LeaveBalance } from "@/components/dashboard/LeaveDo
 import { RequestsPanel, type RequestRow } from "@/components/dashboard/RequestsPanel";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
-import { useAuth, type User } from "@/lib/auth";
+import { hasRole, useAuth, type User } from "@/lib/auth";
 import { download, post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { currentMonth, fmtDate, fmtDateTime, fmtMoney, MONTH_NAMES } from "@/lib/format";
@@ -135,21 +136,17 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative isolate -mx-4 -my-6 overflow-hidden rounded-3xl bg-gradient-to-b from-[#eff6ff] via-[#dbeafe] to-white px-4 py-6 sm:-mx-6 sm:px-6 lg:-my-8 lg:py-8">
-      {/* Soft blue-white page backdrop for this one page — the rest of the portal keeps its own background. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-16 right-0 h-80 w-80 rounded-full bg-blue-200/35 blur-3xl" />
-        <div className="absolute -left-20 top-1/3 h-64 w-64 rounded-full bg-sky-100/50 blur-3xl" />
-        <svg aria-hidden="true" viewBox="0 0 1440 160" preserveAspectRatio="none" className="absolute bottom-0 left-0 h-28 w-full opacity-60">
-          <path d="M0,90 C240,130 480,50 720,80 C960,110 1200,40 1440,70 L1440,160 L0,160 Z" fill="#dbeafe" />
-          <path d="M0,120 C300,80 600,150 900,110 C1100,85 1300,140 1440,110 L1440,160 L0,160 Z" fill="#eff6ff" />
-        </svg>
+    <div className="relative isolate">
+      {/* A couple of soft blurred blobs behind the banner only — the page background itself is AppShell's
+          full-bleed gradient, shared by every signed-in page. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[320px] overflow-hidden">
+        <div className="absolute -top-16 right-0 h-80 w-80 rounded-full bg-blue-200/30 blur-3xl" />
+        <div className="absolute -left-20 top-1/3 h-64 w-64 rounded-full bg-sky-100/40 blur-3xl" />
       </div>
-      <div className="relative space-y-6">
+      <div className="relative space-y-5">
       <DashboardHeader
         user={user}
         today={data.today}
-        unreadNotifications={data.unreadNotifications}
         latestPayslipId={data.latestPayslip?.id ?? null}
         onDownloadPayslip={() => download(`/payroll/payslips/${data.latestPayslip!.id}/pdf`, `payslip-${data.latestPayslip!.year}-${data.latestPayslip!.month}.pdf`)}
         activeEmployees={data.hr?.activeEmployees}
@@ -165,9 +162,10 @@ export default function DashboardPage() {
           unavailableMuted={dataStale}
           icon={CheckSquare}
           tone="primary"
-          hint={data.todayAttendance ? `Arriving after ${clock(data.rules.lateAfter)?.replace(/^0/, "")} counts as Late` : lastImported ? `Imported up to ${lastImported}` : "No attendance imported yet"}
+          href={!lastImported && hasRole(user, "HR") ? "/admin/attendance" : "/attendance"}
+          hint={data.todayAttendance ? `Arriving after ${clock(data.rules.lateAfter)?.replace(/^0/, "")} counts as Late` : lastImported ? `Imported up to ${lastImported}` : hasRole(user, "HR") ? "Not imported yet — import attendance" : "No attendance imported yet"}
         />
-        <KpiCard label="My pending requests" value={data.myPending.length} icon={ClipboardList} tone="violet" href="/requests" hint={data.myPending[0]?.currentStepLabel ? `Waiting with ${data.myPending[0].currentStepLabel}` : undefined} />
+        <KpiCard label="My pending requests" value={data.myPending.length} icon={ClipboardList} tone="violet" href="/requests?status=PENDING" hint={data.myPending[0]?.currentStepLabel ? `Waiting with ${data.myPending[0].currentStepLabel}` : undefined} />
         {approver && <KpiCard label="Waiting for your approval" value={data.tasks.length} icon={UserCheck} tone="sun" href="/approvals" hint={data.tasks.length ? "Needs your decision" : "Nothing waiting"} />}
         {data.team && <KpiCard label="Team on leave today" value={data.team.onLeaveToday} icon={CalendarIcon} tone="primary" href="/team" />}
         {data.hr && <KpiCard label="Active employees" value={data.hr.activeEmployees} icon={Users} tone="emerald" href="/admin/employees" />}
@@ -176,7 +174,7 @@ export default function DashboardPage() {
       </div>
 
       {data.loan && (
-        <GlassCard title="Loan / salary advance">
+        <GlassCard title="Loan / salary advance" icon="wallet">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-700">Outstanding balance: <strong>PKR {fmtMoney(data.loan.outstandingBalance)}</strong></p>
             <Link href={`/requests/${data.loan.requestId}`} className="text-sm font-semibold text-primary hover:underline">View request</Link>
@@ -193,19 +191,20 @@ export default function DashboardPage() {
         loading={monthData.loading && !monthData.data}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ComingUp nextHoliday={nextHoliday} today={data.today} />
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <ComingUp nextHoliday={nextHoliday} today={data.today} canManageHolidays={hasRole(user, "HR")} />
         <LeaveDoughnut balances={quota} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
         <RequestsPanel rows={data.recent} />
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           {approver && (
             <GlassCard
               title={
                 <span className="inline-flex items-center gap-2">
+                  <Icon name="inbox" className="h-[18px] w-[18px] shrink-0 text-primary" />
                   Waiting for your approval
                   {data.tasks.length > 0 && (
                     <span className="inline-flex items-center rounded-full bg-sun/20 px-2 py-0.5 text-xs font-bold text-amber-800">
@@ -218,7 +217,7 @@ export default function DashboardPage() {
             >
               {actionError && <Alert>{actionError}</Alert>}
               {data.tasks.length === 0 ? (
-                <Empty>Nothing waiting for you.</Empty>
+                <EmptyState icon={<Icon name="checkCircle" className="h-5 w-5" />} title="You're all caught up" line="Nothing is waiting for your approval right now." />
               ) : (
                 <ul className="space-y-3">
                   {data.tasks.slice(0, 4).map((t) => (
@@ -242,7 +241,7 @@ export default function DashboardPage() {
           )}
 
           {myExit.data && (myExit.data.status === "OPEN" || myExit.data.status === "COMPLETED") && (
-            <GlassCard title="Your exit" actions={<Link href={`/exits/${myExit.data.id}`} className="text-sm font-semibold text-accent hover:underline">Open</Link>}>
+            <GlassCard title="Your exit" icon="logout" actions={<Link href={`/exits/${myExit.data.id}`} className="text-sm font-semibold text-accent hover:underline">Open</Link>}>
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
                   <LogOut className="h-5 w-5" aria-hidden="true" />
@@ -254,7 +253,7 @@ export default function DashboardPage() {
             </GlassCard>
           )}
 
-          <GlassCard title="Pay slips" actions={<Link href="/payslips" className="text-sm font-semibold text-accent hover:underline">All pay slips</Link>}>
+          <GlassCard title="Pay slips" icon="wallet" actions={<Link href="/payslips" className="text-sm font-semibold text-accent hover:underline">All pay slips</Link>}>
             {data.latestPayslip ? (
               <>
                 <div className="flex items-center justify-between gap-3">
@@ -277,16 +276,19 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
         <RecentActivity rows={data.recent} />
-        <GlassCard title="This month">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <TrendingUp className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="text-sm leading-relaxed text-slate-700">{monthInsight}</p>
-          </div>
-        </GlassCard>
+        <Link href="/attendance" className="group block">
+          <GlassCard title="This month" icon="chart" className="transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.12)]">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <TrendingUp className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <p className="text-sm leading-relaxed text-slate-700">{monthInsight}</p>
+              <Icon name="arrowRight" className="ml-auto h-4 w-4 shrink-0 self-center text-slate-300 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+            </div>
+          </GlassCard>
+        </Link>
       </div>
       </div>
     </div>

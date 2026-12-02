@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { CountUp } from "@/components/landing/motion";
+import { Icon as LineIcon } from "@/components/icons";
 
 const TONE: Record<string, string> = {
   primary: "bg-gradient-to-br from-blue-100 to-blue-50 text-primary",
@@ -34,7 +35,11 @@ export function KpiCard({
   unavailableMuted?: boolean;
 }) {
   const body = (
-    <div className="group flex min-h-[110px] items-center gap-4 rounded-[20px] border border-[#e5e7eb] bg-white/80 p-4 shadow-[0_10px_30px_rgba(37,99,235,0.08)] ring-1 ring-inset ring-white/60 backdrop-blur-sm transition duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.12)] hover:border-slate-300">
+    <div
+      className={`group flex min-h-[110px] items-center gap-4 rounded-2xl border border-[#e5e7eb] bg-white/80 p-4 shadow-[0_10px_30px_rgba(37,99,235,0.08)] ring-1 ring-inset ring-white/60 backdrop-blur-sm transition duration-200 ${
+        href ? "motion-safe:hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_34px_rgba(37,99,235,0.12)]" : ""
+      }`}
+    >
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
@@ -45,10 +50,11 @@ export function KpiCard({
         </div>
         {hint && <div className="mt-0.5 truncate text-[12px] text-slate-500">{hint}</div>}
       </div>
+      {href && <LineIcon name="arrowRight" className="h-4 w-4 shrink-0 self-center text-slate-300 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />}
     </div>
   );
   return href ? (
-    <Link href={href} className="block h-full rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+    <Link href={href} className="block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
       {body}
     </Link>
   ) : (

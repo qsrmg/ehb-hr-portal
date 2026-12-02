@@ -38,7 +38,13 @@ Phase 1 of the portal described in `EHB_HR_Portal_Project_Overview11.pdf`: login
 
 `/` is the public landing page; signed-in users go straight to `/dashboard`. *Sign in* and *Access HR Portal* open `/login`.
 
-The HR contact address on the landing and sign-in pages comes from `NEXT_PUBLIC_HR_EMAIL` in `frontend/.env.local` (default `hr@ehb.local`; restart `npm run dev` in `frontend/` after changing it). The logo is `frontend/public/ehb-logo.png`; until that file exists a lettered placeholder is shown.
+The HR contact address on the landing and sign-in pages comes from `NEXT_PUBLIC_HR_EMAIL` in `frontend/.env.local` (default `hr@ehb.local`; restart `npm run dev` in `frontend/` after changing it).
+
+**Logo (EHB HRMS):** `frontend/public/brand/` holds the current set — `ehb-hrms-logo-lockup.png` (icon + wordmark, black "EHB", for light surfaces: page headers, the footer, the mobile drawer header), `ehb-hrms-logo-lockup-light.png` (the same lockup with white "EHB", for the dark navy top nav bar only), `ehb-hrms-logo-full.png` (the full logo with tagline, used only in the large brand area on the sign-in page), and `ehb-hrms-icon-512.png`/`ehb-hrms-icon-192.png` (the icon alone — the mobile top bar when space is tight, `src/app/icon.png`, `apple-icon.png` and `favicon.ico`). All are served through `next/image` at their real display size (sharp on retina, without shipping the full ~1900px file), via the shared `Logo` component (`frontend/src/components/brand.tsx`) — pass `iconOnly` for the icon-alone form, or `variant="light"` for the dark-surface lockup. If any of these ever goes missing, `Logo` falls back to a lettered "EHB" placeholder rather than a broken image.
+
+**The 3D "hub" sphere** (`frontend/src/components/orbit/OrbitSceneContent.tsx`, used on both the sign-in page's illustration and the signed-in `/dashboard` page's header banner) renders `ehb-hrms-icon-512.png` onto its own blue gradient face (`#3b82f6` → `#1e40af`) — self-contained regardless of the surrounding page's background, so it never needed the light lockup variant above.
+
+**Top navigation** (`frontend/src/components/AppShell.tsx`): a dark navy bar replaces the old sidebar entirely. Primary tabs (Dashboard, Attendance, Leave, Payroll, Requests, Employees/Team, HR forms, Reports) collapse progressively into "More" as the viewport narrows (`md`/`lg`/`xl`/`2xl`); "More" and the phone drawer always render the complete role-filtered page list, grouped exactly as the old sidebar was, so every page stays reachable at every width. **Reports** has no page of its own — there is no real "reports" module in the app — so it's a dropdown straight to the two analytics pages that do exist, Finance dashboard and Activity monitoring, and disappears entirely for a role that can open neither; it does not get invented. The bell opens a panel with the 5 most recent notifications (same `/notifications` API and mark-as-read as the full Notifications page). The search icon / Ctrl+K opens a command palette that only searches page names the signed-in user may open (`components/nav/CommandPalette.tsx`) — never employee, salary or request data. `e2e/navcheck.mjs` clicks every tab, every dropdown item and every dashboard link for HR, a Line Manager, an employee and Finance, and fails if any of them lands on a 404 or an error page.
 
 ## Demo accounts
 
@@ -109,7 +115,7 @@ cd frontend
 npm run e2e
 ```
 
-One command runs every browser test (design screenshots, Travel, My Inventory, Resignation & exit clearance, Performance, Hiring, Apply for leave, Probation confirmation, then the demo walk-through on the demo data). Before **each** test it drops, migrates and seeds a separate `hr_ms_e2e` database, so the tests never touch `hr_ms` and don't depend on each other or on earlier runs. It starts its own backend (port 5100), frontend (3100) and Mailpit (8125) and stops them at the end. You don't need to start anything, and your own dev servers on 3000/5000/8025 can stay running. Details are in [frontend/e2e/README.md](frontend/e2e/README.md).
+One command runs every browser test (design screenshots, a no-dead-links click-through of every top-nav tab/dropdown/dashboard link for HR, a Line Manager, an employee and Finance, Travel, My Inventory, Resignation & exit clearance, Performance, Hiring, Apply for leave, Probation confirmation, then the demo walk-through on the demo data). Before **each** test it drops, migrates and seeds a separate `hr_ms_e2e` database, so the tests never touch `hr_ms` and don't depend on each other or on earlier runs. It starts its own backend (port 5100), frontend (3100) and Mailpit (8125) and stops them at the end. You don't need to start anything, and your own dev servers on 3000/5000/8025 can stay running. Details are in [frontend/e2e/README.md](frontend/e2e/README.md).
 
 ## Resignation & exit clearance
 
@@ -137,7 +143,7 @@ One command runs every browser test (design screenshots, Travel, My Inventory, R
 
 ## Finance dashboard
 
-Sidebar: *Finance dashboard* (Finance, HR and Management). One page covering outstanding loans, expense claims to pay, unsettled travel advances, requests waiting on Finance, exit clearance and payroll.
+Top nav: *Reports → Finance dashboard* (Finance, HR and Management). One page covering outstanding loans, expense claims to pay, unsettled travel advances, requests waiting on Finance, exit clearance and payroll.
 
 - **Payroll section**, built only from data the portal already holds — it never calculates salary:
   - **This month:** uploaded or not, upload date, who uploaded it, how many employees' slips were created, and how many rows were skipped (unmatched).
@@ -145,11 +151,11 @@ Sidebar: *Finance dashboard* (Finance, HR and Management). One page covering out
   - **Recent corrections:** HR's pay slip edits in the last 30 days — employee, month, date and who corrected it, never the amount or the reason (the same privacy rule as the pay slip correction notification itself).
   - **Upload history:** the last 6 months, each as uploaded/not uploaded with its employee count, linking to *Payroll upload*.
   - **Total payroll this month:** the gross and net totals, summed directly from the stored pay slip columns — shown to Finance and Management only; HR does not receive this figure from the API at all (an explicit exception to Finance/HR/Management otherwise sharing this dashboard equally).
-- An employee or Line Manager gets a 403 from `/api/finance/dashboard` and sees no "Finance dashboard" link in the sidebar at all.
+- An employee or Line Manager gets a 403 from `/api/finance/dashboard` and sees no "Finance dashboard" link in the top nav at all.
 
 ## Performance (BSC)
 
-Balanced Scorecard cycles (sidebar: *Performance*). HR sets each cycle's own dates; six-monthly is the expected cadence, but nothing in the system enforces it.
+Balanced Scorecard cycles (top nav: *Performance*, in *More*). HR sets each cycle's own dates; six-monthly is the expected cadence, but nothing in the system enforces it.
 
 - **Cycles:** HR starts a cycle. Everyone active at the start is included, plus people who join in its first 3 months (a setting); later joiners wait for the next cycle. HR can add or remove someone by hand.
 - **Goals:**
@@ -168,7 +174,7 @@ Balanced Scorecard cycles (sidebar: *Performance*). HR sets each cycle's own dat
 
 ## Manpower Requisition and internal jobs
 
-Sidebar: *Jobs and hiring*.
+Top nav: *Jobs and hiring*, in *More*.
 
 - **Requisitions:** Line Managers and HODs raise them for their own department, and HR for any department. A requisition is a **new position** or a **replacement**: for someone whose resignation or exit is approved, or for an employee who moved internally.
 - **Approval routes** (the usual duplicate-step skipping and Management stand-in apply):
@@ -188,7 +194,7 @@ Sidebar: *Jobs and hiring*.
 
 ## Employment of Relatives (Code of Conduct §19)
 
-Sidebar: HR Admin → *Relatives* (HR and Management); the declaration itself lives on *My profile* and on an employee's record in *Employees*.
+Top nav: *Employees → Relatives* (HR and Management; also in *More*, under HR Admin); the declaration itself lives on *My profile* and on an employee's record in *Employees*.
 
 - **Declaring a relative:** an employee declares a relative — name, relationship (parent, grandparent, in-law, spouse or domestic partner, cousin, child, grandchild, sibling, uncle or aunt, niece or nephew, stepparent, stepchild, adopted child, or other), the relative's own employee record if they work at EHB, department, and notes. An employee can add or edit their own declarations; HR can add or edit any. A declaration is shown once — from either side — regardless of who it is viewed from.
 - **The profile prompt:** an employee who has neither declared a relative nor confirmed they have none sees a prompt on their profile (nothing is blocked — login, leave, attendance and everything else works as normal). HR can instead mark the declaration "collected" on the employee record (it was gathered by some other means at joining), which clears the prompt without the employee confirming anything themselves.
@@ -228,14 +234,14 @@ Builds on the qualification records above. §10's internal-application gate (sli
 
 ## My profile: photo and documents
 
-Additive to *My profile* (sidebar: *My profile*) and the employee's admin record, built only from data the
-portal already captures — no new approval chain, no payroll or salary link.
+Additive to *My profile* (top nav: *My profile*, in *More* or the user menu) and the employee's admin
+record, built only from data the portal already captures — no new approval chain, no payroll or salary link.
 
 - **Profile photo:** the employee uploads or replaces their own photo from *My profile*; HR can also set or
   replace it from the employee's admin record. JPG, PNG or WebP, up to 2 MB, checked server-side by both
-  file extension and declared content type, never just the filename. Shown as the avatar in the sidebar's
-  user block and at the top of *My profile* and the admin record, with an initials circle as the fallback
-  while there is none. Served to any authenticated user (not role-restricted the way qualification records
+  file extension and declared content type, never just the filename. Shown as the avatar in the top nav
+  bar's user menu and at the top of *My profile* and the admin record, with an initials circle as the
+  fallback while there is none. Served to any authenticated user (not role-restricted the way qualification records
   or documents are — a photo is visible across the org the same way a name already is), but never to a
   signed-out request. Every upload or replacement is audited against the employee.
 - **My documents:** a card on *My profile* where the employee uploads their own CV, CNIC copy, degree
@@ -262,7 +268,7 @@ An employee no longer becomes confirmed automatically once their probation end d
 
 ## Training request
 
-Sidebar: *More requests → Request training*.
+Top nav: *Requests → More requests → Request training*.
 
 - **Fields:** programme title, provider, type (course, workshop, conference, certification, other), start and end date, online or on-site (location required on-site), estimated cost in PKR, business justification and an optional quotation attachment.
 - **Chain:** Line Manager → Head of Department → Finance, with the same duplicate-step skipping and Management stand-in as other requests (a Line Manager who is also the HOD is asked once; a HOD's own request, or someone with no manager, goes to Management then Finance). The project overview's roles table only says Finance approves training, so this chain is proposed; see [DECISIONS.md](DECISIONS.md) for HR and Finance to confirm it.
@@ -270,7 +276,7 @@ Sidebar: *More requests → Request training*.
 
 ## Assets
 
-Sidebar: *Assets* (Admin, HR, Finance, Management) and *My Inventory* (everyone). Aligned with the Employee Assets Management Policy (effective 5 October 2026) and, for one clause, the Cyber Security Incident Response Policy (v1.0, effective 5 October 2026).
+Top nav: *Assets* (Admin, HR, Finance, Management, in *More*) and *My Inventory* (everyone, also in *More*). Aligned with the Employee Assets Management Policy (effective 5 October 2026) and, for one clause, the Cyber Security Incident Response Policy (v1.0, effective 5 October 2026).
 
 - **Register and categories:** Admin maintains the register and 17 categories (laptop, desktop, monitor, mobile phone, tablet, SIM, access card, storage device, keys & security devices, printer & scanner, networking equipment, software licence, accessories, vehicle, furniture, other, and access & accounts). Each category says whether it must be returned on exit, whether it can hold company data, and which role must authorise a transfer of it (empty = Admin).
 - **Issue, confirm, transfer, return:** issuing and returning are Admin-only; a transfer needs a written authorisation note and the receiving employee's own confirmation (electronic; this doubles as their signature). Accessories issued with an item (charger, bag…) are listed on issue and checked off at return; anything still missing is shown on the return screen.

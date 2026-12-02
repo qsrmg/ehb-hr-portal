@@ -55,7 +55,7 @@ export function AttendanceAnalytics({
   const lateY = yFor(lateCutoff);
 
   return (
-    <GlassCard title="Attendance analytics" actions={<MonthPicker month={month} onChange={onMonthChange} />}>
+    <GlassCard title="Attendance analytics" icon="chart" actions={<MonthPicker month={month} onChange={onMonthChange} />}>
       {loading ? (
         <Spinner />
       ) : (

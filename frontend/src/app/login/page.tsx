@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Clock, Eye, EyeOff, Info, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Check } from "lucide-react";
+import { Logo } from "@/components/brand";
 import { HR_EMAIL } from "@/components/icons";
 import { OrbitScene3D, type OrbitNodeDef } from "@/components/orbit/OrbitScene3D";
 import { PreviewCards } from "@/components/login-scenes/PreviewCards";
@@ -138,7 +138,7 @@ export default function LoginPage() {
         {/* Shared top bar: logo (always first, mobile and desktop) and a way back to the landing page. */}
         <div className="anim-fade-up flex items-center justify-between gap-4 py-6 lg:py-10">
           <Link href="/" aria-label="EHB HRMS home" className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-            <Image src="/brand/ehb-hrms-logo-full.png" alt="EHB HRMS" width={1952} height={485} className="h-auto w-40 sm:w-[220px]" priority />
+            <Logo size="md" />
           </Link>
           <Link href="/" className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold text-slate-600 transition-colors hover:text-ink-950 focus-visible:outline-2 focus-visible:outline-primary">
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" /> Back to home

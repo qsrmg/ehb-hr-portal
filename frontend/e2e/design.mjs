@@ -205,16 +205,19 @@ for (const vp of WIDTHS) {
         await noSideScroll(p, `Dashboard (${who})`);
         await shot(p, `dashboard-${who}-${vp.name}`);
         check(`${who}: "${(await p.locator("main h1").first().innerText()).replace(/\s+/g, " ")}"`);
-        for (const [surface, locator] of [["body", "body"], ["portal shell", '[data-testid="app-shell"]'], ["sidebar", "aside"]]) {
+        for (const [surface, locator] of [["body", "body"], ["portal shell", '[data-testid="app-shell"]']]) {
           const bg = await p.locator(locator).first().evaluate((el) => getComputedStyle(el).backgroundColor);
           const [r, g, b] = bg.match(/\d+/g).map(Number);
           const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
           if (lum < 0.9) throw new Error(`${surface} background is not near-white (${bg}, luminance ${lum.toFixed(2)})`);
         }
-        check(`${who}: body, portal shell and sidebar backgrounds are all near-white`);
+        check(`${who}: body and portal shell backgrounds are near-white`);
         const bad = await lowContrast(p, "main", 'main [data-testid="kpi-value"], main [data-testid="ring-percent"]');
         if (bad.length) throw new Error(`Low contrast on the KPI numbers / ring percentages — ${bad.join("; ")}`);
         check(`${who}: KPI numbers and ring percentages are all at least 4.5:1 against their card`);
+        const navBad = await lowContrast(p, "header");
+        if (navBad.length) throw new Error(`Low contrast in the top nav bar — ${navBad.join("; ")}`);
+        check(`${who}: top nav bar text is at least 4.5:1 against the navy bar`);
       } finally {
         await close();
       }
@@ -222,25 +225,49 @@ for (const vp of WIDTHS) {
   });
 }
 
-// ---------- Sidebar on a 1366x768 laptop; dashboard "More requests" menu ----------
-await step("sidebar", "Sidebar at 1366x768: an employee's menu fits; HR's longer menu scrolls without a visible scrollbar", async (check) => {
-  for (const [who, email, mustFit] of [["employee", "employee@ehb.local", true], ["HR", "hr@ehb.local", false]]) {
+// ---------- Top nav at 1366x768: every page stays reachable from "More"; a tab dropdown is keyboard
+// accessible; the dashboard's own "More requests" menu ----------
+await step("topnav", "Top nav at 1366x768: HR's full page list is reachable from More, a tab dropdown works by keyboard, dashboard's More requests menu", async (check) => {
+  for (const [who, email] of [["employee", "employee@ehb.local"], ["HR", "hr@ehb.local"]]) {
     const { p, close } = await page({ name: "1366x768", width: 1366, height: 768 });
     try {
       await signIn(p, email);
-      const nav = await p.locator('aside nav[aria-label="Main"]').first().evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight, bar: el.offsetWidth - el.clientWidth }));
-      if (mustFit && nav.scroll > nav.client) throw new Error(`The employee menu needs scrolling (${nav.scroll}px in ${nav.client}px)`);
-      if (nav.bar > 0) throw new Error(`The ${who} menu shows a ${nav.bar}px scrollbar`);
-      await shot(p, `sidebar-${who}-1366x768`);
-      check(`${who}: menu ${nav.scroll}px in ${nav.client}px, no visible scrollbar`);
+      await noSideScroll(p, `Top nav (${who})`);
+      await p.getByRole("button", { name: "More", exact: true }).click();
+      const panel = p.locator("#more-panel");
+      await panel.waitFor();
+      const linkCount = await panel.locator("a").count();
+      if (linkCount < 10) throw new Error(`The More panel only lists ${linkCount} pages for ${who} — looks broken, not just role-filtered`);
+      await shot(p, `topnav-more-${who}-1366x768`);
+      check(`${who}: More panel lists ${linkCount} pages, grouped as Personal/Manage/HR Admin`);
+      await p.keyboard.press("Escape");
+      if (await panel.count()) throw new Error("Escape did not close the More panel");
+
       if (who === "employee") {
-        const actions = await p.locator("main").getByRole("link", { name: /^(Apply for leave|Attendance Update)$/ }).count();
-        if (actions !== 2) throw new Error("The two main request links are missing");
+        // "Apply for leave" can also appear a second time, in "My requests"'s own empty-state action —
+        // checked at least once, not exactly once; "Attendance Update" only ever lives in the banner.
+        const applyLeave = await p.locator("main").getByRole("link", { name: "Apply for leave" }).count();
+        const attendanceUpdate = await p.locator("main").getByRole("link", { name: "Attendance Update" }).count();
+        if (applyLeave < 1 || attendanceUpdate !== 1) throw new Error("The two main request links are missing");
         await p.getByRole("button", { name: "More requests" }).click();
         await p.getByRole("menu", { name: "More requests" }).getByRole("menuitem", { name: "Claim expenses" }).waitFor();
         await p.keyboard.press("Escape");
         if (await p.getByRole("menu", { name: "More requests" }).count()) throw new Error("Escape did not close the menu");
         check("Three main actions; More requests menu opens and closes with Escape");
+      } else {
+        // A primary tab's own dropdown (Payroll, visible to HR from 1280px up): ArrowDown opens it and
+        // moves focus between items, Escape closes it and returns focus to the trigger.
+        const trigger = p.getByRole("button", { name: "Payroll submenu" });
+        await trigger.focus();
+        await p.keyboard.press("ArrowDown");
+        await p.locator("#navmenu-Payroll").waitFor();
+        await p.keyboard.press("ArrowDown");
+        const focused = await p.evaluate(() => document.activeElement?.textContent);
+        if (!focused?.startsWith("Expense claims")) throw new Error(`ArrowDown twice should focus "Expense claims", got "${focused}"`);
+        await p.keyboard.press("Escape");
+        if (await p.locator("#navmenu-Payroll").count()) throw new Error("Escape did not close the Payroll dropdown");
+        if (!(await trigger.evaluate((el) => el === document.activeElement))) throw new Error("Escape did not return focus to the Payroll tab");
+        check("Payroll tab dropdown: ArrowDown opens it and moves focus, Escape closes it and refocuses the tab");
       }
     } finally {
       await close();
