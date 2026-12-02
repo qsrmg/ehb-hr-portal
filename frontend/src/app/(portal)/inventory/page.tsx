@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, EmptyState, Field, LinkButton, PageHeader, Select, Spinner, StatusBadge, Table, Td, Textarea } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { download, post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -92,7 +93,7 @@ export default function InventoryPage() {
       <PageHeader
         title="My inventory"
         subtitle="Company items and accounts issued to you. Returnable items must be handed back before you leave."
-        actions={<LinkButton href="/requests/new/asset">Request an asset</LinkButton>}
+        actions={<><PolicyLink topic="assets" /><LinkButton href="/requests/new/asset">Request an asset</LinkButton></>}
       />
       {msg && <Alert kind="success">{msg}</Alert>}
       {awaiting.length > 0 && <Alert kind="warning">Please confirm that you received {awaiting.length === 1 ? "the item" : `${awaiting.length} items`} below.</Alert>}

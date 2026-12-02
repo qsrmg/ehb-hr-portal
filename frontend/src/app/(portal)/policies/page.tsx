@@ -1,28 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Card, Field, Input, PageHeader, Spinner, Table, Td } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
 import { PolicyAcknowledgementsPanel } from "@/components/PolicyAcknowledgementsPanel";
-import { del, download, post } from "@/lib/api";
+import { POLICY_TOPIC_LABELS, type PolicyTopic } from "@/components/PolicyLink";
+import { api, del, download, post } from "@/lib/api";
 import { hasRole, useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { fmtDate } from "@/lib/format";
 
 type Policy = {
   id: number; title: string; description: string | null; fileName: string; size: number; createdAt: string; uploadedBy: string;
-  requiresAcknowledgement: boolean; acknowledgedAt: string | null;
+  topic: PolicyTopic | null; requiresAcknowledgement: boolean; acknowledgedAt: string | null;
 };
+
+const TOPIC_OPTIONS = Object.entries(POLICY_TOPIC_LABELS) as [PolicyTopic, string][];
 
 export default function PoliciesPage() {
   const { user } = useAuth();
   const isHr = hasRole(user, "HR");
   const { data, loading, error, reload } = useApi<Policy[]>("/documents?category=POLICY");
-  const [form, setForm] = useState({ title: "", description: "", requiresAcknowledgement: false });
+  const [form, setForm] = useState({ title: "", description: "", topic: "", requiresAcknowledgement: false });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [ackBusy, setAckBusy] = useState<number | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [topicBusy, setTopicBusy] = useState<number | null>(null);
 
   const upload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,10 +38,11 @@ export default function PoliciesPage() {
       fd.append("title", form.title);
       fd.append("description", form.description);
       fd.append("category", "POLICY");
+      if (form.topic) fd.append("topic", form.topic);
       fd.append("requiresAcknowledgement", String(form.requiresAcknowledgement));
       fd.append("file", file);
       await post("/documents", fd);
-      setForm({ title: "", description: "", requiresAcknowledgement: false });
+      setForm({ title: "", description: "", topic: "", requiresAcknowledgement: false });
       setFile(null);
       (e.target as HTMLFormElement).reset();
       setMsg({ kind: "success", text: "Policy uploaded." });
@@ -46,6 +51,16 @@ export default function PoliciesPage() {
       setMsg({ kind: "error", text: (err as Error).message });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const setTopic = async (p: Policy, topic: string) => {
+    setTopicBusy(p.id);
+    try {
+      await api(`/documents/${p.id}/topic`, { method: "PATCH", body: JSON.stringify({ topic: topic || null }) });
+      reload();
+    } finally {
+      setTopicBusy(null);
     }
   };
 
@@ -78,7 +93,7 @@ export default function PoliciesPage() {
       />
       {loading ? <Spinner /> : error ? <Alert>{error}</Alert> : (
         <Card title="Policies">
-          <Table head={["Title", "Uploaded", ""]} empty="No policies have been uploaded yet.">
+          <Table head={["Title", "Applies to", "Uploaded", ""]} empty="No policies have been uploaded yet.">
             {data?.map((p) => (
               <tr key={p.id}>
                 <Td>
@@ -94,6 +109,23 @@ export default function PoliciesPage() {
                     </div>
                   )}
                   {isHr && p.requiresAcknowledgement && <PolicyAcknowledgementsPanel policyKey={`document:${p.id}`} everyoneLabel="Everyone has acknowledged this policy." />}
+                </Td>
+                <Td>
+                  {isHr ? (
+                    <Select
+                      value={p.topic ?? ""}
+                      disabled={topicBusy === p.id}
+                      onChange={(e) => setTopic(p, e.target.value)}
+                      className="h-8 py-0 text-xs"
+                    >
+                      <option value="">Not set</option>
+                      {TOPIC_OPTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                    </Select>
+                  ) : p.topic ? (
+                    <Badge tone="blue">{POLICY_TOPIC_LABELS[p.topic]}</Badge>
+                  ) : (
+                    <span className="text-xs text-slate-400">—</span>
+                  )}
                 </Td>
                 <Td className="text-slate-500">{fmtDate(p.createdAt)}</Td>
                 <Td className="text-right">
@@ -114,6 +146,12 @@ export default function PoliciesPage() {
             {msg && <div className="sm:col-span-2"><Alert kind={msg.kind}>{msg.text}</Alert></div>}
             <Field label="Title"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Description (optional)"><Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+            <Field label="Applies to (optional)" hint="Which page's 'Policy' link opens this file">
+              <Select value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })}>
+                <option value="">Not set</option>
+                {TOPIC_OPTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </Select>
+            </Field>
             <Field label="PDF file"><Input type="file" accept=".pdf" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" checked={form.requiresAcknowledgement} onChange={(e) => setForm({ ...form, requiresAcknowledgement: e.target.checked })} />

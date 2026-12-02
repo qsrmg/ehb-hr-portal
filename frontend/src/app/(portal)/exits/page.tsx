@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Spinner, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { hasRole, useAuth } from "@/lib/auth";
 import { post, put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -160,7 +161,7 @@ export default function ExitsPage() {
       <PageHeader
         title="Exit clearance"
         subtitle="Leavers and what is left to clear. IT / Admin, Line Manager and HR clear in parallel; Finance records the final settlement last."
-        actions={hr && !starting ? <Button onClick={() => setStarting(true)}>Start an exit</Button> : null}
+        actions={<><PolicyLink topic="exit" />{hr && !starting && <Button onClick={() => setStarting(true)}>Start an exit</Button>}</>}
       />
       {starting && (
         <Card title="Start an exit (termination, end of contract, other)" actions={<Button variant="ghost" size="sm" onClick={() => setStarting(false)}>Close</Button>}>

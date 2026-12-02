@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, Textarea } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { post } from "@/lib/api";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { Profile } from "@/lib/types";
@@ -57,7 +58,7 @@ export function InternshipCard({ emp, canAct, onChanged }: { emp: Profile; canAc
   };
 
   return (
-    <Card title="Internship">
+    <Card title="Internship" actions={<PolicyLink topic="internship" />}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={emp.employmentType === "INTERN" ? "amber" : "green"}>{emp.employmentType === "INTERN" ? "Intern" : "Permanent"}</Badge>

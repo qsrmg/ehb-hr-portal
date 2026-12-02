@@ -18,6 +18,7 @@ export type User = {
   department: string | null;
   manager: string | null;
   hasTeam: boolean;
+  hasPhoto: boolean;
 };
 
 type AuthState = {
@@ -26,6 +27,10 @@ type AuthState = {
   login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   refresh: () => Promise<void>;
+  /** Bumped whenever any profile photo is uploaded, so every <Avatar> on screen (sidebar included) refetches
+   * even when its src path (e.g. "/employees/3/photo") didn't itself change — see components/Avatar.tsx. */
+  photoVersion: number;
+  bumpPhotoVersion: () => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -43,6 +48,8 @@ async function loadUser() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const bumpPhotoVersion = useCallback(() => setPhotoVersion((v) => v + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
-  return <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, refresh, photoVersion, bumpPhotoVersion }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Alert, Button, Card, Field, Info, Input, PageHeader, Spinner, StatusBadge, Textarea } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtDateTime } from "@/lib/format";
@@ -37,7 +38,10 @@ export default function JobPage() {
           <Info label="Reports to" value={job.reportsTo} />
           <Info label="Applications close" value={fmtDate(job.closingDate)} />
           {job.minimumQualification !== "NONE" && (
-            <Info label="Minimum qualification" value={QUALIFICATIONS[job.minimumQualification] + (job.minimumQualificationDetail ? ` — ${job.minimumQualificationDetail}` : "")} />
+            <Info
+              label="Minimum qualification"
+              value={<>{QUALIFICATIONS[job.minimumQualification]}{job.minimumQualificationDetail ? ` — ${job.minimumQualificationDetail}` : ""} <PolicyLink topic="hiring_eligibility" /></>}
+            />
           )}
           <div className="sm:col-span-3"><Info label="Description" value={job.description} /></div>
           <div className="sm:col-span-3"><Info label="Requirements" value={job.requirements} /></div>

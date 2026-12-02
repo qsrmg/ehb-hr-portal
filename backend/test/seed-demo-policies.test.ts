@@ -7,8 +7,10 @@ import path from "node:path";
  * Checks the sample policy documents registered in the seed and demo generators (backend/prisma/seed.ts,
  * backend/prisma/demo.ts), without running either generator (demo.ts drops the schema — far too heavy and
  * destructive for a unit test). Each generator's document list is a plain array literal of
- * [file, title, category, body, requiresAcknowledgement] tuples, one per line; this reads the source as text
- * and checks each title appears exactly once, as a POLICY, with acknowledgement required.
+ * [file, title, category, body, requiresAcknowledgement, topic] tuples, one per line; this reads the source
+ * as text and checks each title appears exactly once, as a POLICY, with acknowledgement required. The
+ * trailing `topic` element (added for the "Applies to" feature) is a string literal or `null`, so the
+ * acknowledgement check tolerates whatever follows `true` up to the closing bracket.
  */
 const seedSource = fs.readFileSync(path.join(import.meta.dirname, "../prisma/seed.ts"), "utf8");
 const demoSource = fs.readFileSync(path.join(import.meta.dirname, "../prisma/demo.ts"), "utf8");
@@ -22,7 +24,7 @@ function assertAcknowledgedPolicy(source: string, title: string) {
   const lines = entryLines(source, title);
   assert.equal(lines.length, 1, `expected exactly one "${title}" document entry, found ${lines.length}`);
   assert.match(lines[0]!, /"POLICY"/, `"${title}" should be a POLICY document`);
-  assert.match(lines[0]!, /,\s*true\s*\]/, `"${title}" should require acknowledgement`);
+  assert.match(lines[0]!, /,\s*true\s*(,\s*(null|"\w+"))?\s*\]/, `"${title}" should require acknowledgement`);
 }
 
 const NEWLY_REGISTERED = ["Promotion & Increment Policy", "Employee Resignation & Exit Policy", "Employee Assets Management Policy", "Cyber Security Incident Response Policy"];

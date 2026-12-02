@@ -1,10 +1,11 @@
+import fs from "node:fs";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { prisma } from "../lib/prisma.js";
 import { audit, diff } from "../lib/audit.js";
-import { sheetUpload, qualificationUpload, removeFiles } from "../lib/upload.js";
+import { absoluteUploadPath, employeeDocumentUpload, photoUpload, qualificationUpload, relativeUploadPath, removeFiles, sheetUpload, tagMaxUploadSize } from "../lib/upload.js";
 import { readSheet, pickString, parseSheetDate, parseSheetNumber } from "../lib/sheet.js";
 import { toDate, todayYmd, ymd } from "../lib/dates.js";
 import { HttpError } from "../middleware/error.js";
@@ -15,7 +16,8 @@ import { addJoinerToOpenCycles } from "../services/performance.js";
 import { closeIfFilled, externalHireContext, hiredExternally, notifyApplicant } from "../services/hiring.js";
 import { addProbationNote, confirmEmployee, extendProbation, probationDueCount, probationHistory, probationStatus } from "../services/probation.js";
 import { internshipHistory } from "../services/hiring.js";
-import { createQualification, listQualifications, qualificationDocument, updateQualification } from "../services/qualifications.js";
+import { createQualification, deleteQualification, listQualifications, qualificationDocument, updateQualification } from "../services/qualifications.js";
+import { createDocument, deleteDocument, documentFile, listDocuments, setDocumentVerified } from "../services/employeeDocuments.js";
 import { rescanEmployee } from "../services/relatives.js";
 import type { Employee, Prisma } from "../generated/prisma/client.js";
 
@@ -51,6 +53,7 @@ function present(e: EmployeeWithRelations, viewer: AuthUser) {
     code: e.code,
     email: e.email,
     fullName: e.fullName,
+    hasPhoto: !!e.photoPath,
     designation: e.designation,
     department: e.department,
     manager: e.manager,
@@ -352,9 +355,12 @@ employeesRouter.post("/:id/probation-note", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Employment Eligibility Policy, slice 1: qualification records. HR enters and verifies them; the employee
-// (and only the employee) may read their own, read-only. Nobody else — not Line Manager, HOD, Finance,
-// Admin or Management — may see them, including the evidence file. No gate exists yet (slice 2/3).
+// Employment Eligibility Policy, slice 1: qualification records. HR enters and verifies claims for anyone;
+// an employee may also add, edit and delete their own (My profile) — never anyone else's, and never the
+// "verified" field itself, which stays HR-only. The employee (and only the employee) may read their own,
+// read-only unless it is their own entry. Nobody else — not Line Manager, HOD, Finance, Admin or Management
+// — may see them, including the evidence file. The eligibility gate (services/hiring.ts) only ever counts
+// completed + verified records, so a self-entered one never passes it alone (slice 2/3).
 // ---------------------------------------------------------------------------
 
 const QUALIFICATION_TYPES = ["BACHELORS", "HIGHER_DEGREE", "PROFESSIONAL_CERTIFICATION", "OTHER"] as const;
@@ -368,40 +374,155 @@ const qualificationCreateSchema = z.object({
   type: z.enum(QUALIFICATION_TYPES),
   evidenceType: z.enum(QUALIFICATION_EVIDENCE_TYPES),
   institution: optionalText,
+  subject: optionalText,
+  grade: optionalText,
   completed: qualBool,
   completedAt: optionalDate,
   note: optionalText,
 });
 const qualificationUpdateSchema = qualificationCreateSchema.partial().extend({ verified: qualBool.optional() });
 
+/** Self (own record only) or HR (anyone's). */
+function assertSelfOrHr(user: AuthUser, employeeId: number, file: Express.Multer.File | undefined) {
+  if (user.id === employeeId || hasRole(user, "HR")) return;
+  removeFiles(file ? [file] : []);
+  throw new HttpError(403, "You can only manage your own qualification records");
+}
+
 employeesRouter.get("/:id/qualifications", async (req, res) => {
   res.json(await listQualifications(Number(req.params.id), currentUser(req)));
 });
 
-employeesRouter.post("/:id/qualifications", requireRole("HR"), qualificationUpload.single("file"), async (req, res) => {
+employeesRouter.post("/:id/qualifications", qualificationUpload.single("file"), async (req, res) => {
   const user = currentUser(req);
+  const employeeId = Number(req.params.id);
+  assertSelfOrHr(user, employeeId, req.file);
   const parsed = qualificationCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     removeFiles(req.file ? [req.file] : []);
     throw new HttpError(400, parsed.error.issues.map((i) => i.message).join("; "));
   }
-  const created = await createQualification(Number(req.params.id), parsed.data, req.file, user.id);
+  const created = await createQualification(employeeId, parsed.data, req.file, user.id);
   res.status(201).json(created);
 });
 
-employeesRouter.patch("/:id/qualifications/:qualId", requireRole("HR"), qualificationUpload.single("file"), async (req, res) => {
+employeesRouter.patch("/:id/qualifications/:qualId", qualificationUpload.single("file"), async (req, res) => {
   const user = currentUser(req);
+  const employeeId = Number(req.params.id);
+  const isHr = hasRole(user, "HR");
+  assertSelfOrHr(user, employeeId, req.file);
   const parsed = qualificationUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     removeFiles(req.file ? [req.file] : []);
     throw new HttpError(400, parsed.error.issues.map((i) => i.message).join("; "));
   }
-  const updated = await updateQualification(Number(req.params.id), Number(req.params.qualId), parsed.data, req.file, user.id);
+  if (!isHr && parsed.data.verified !== undefined) {
+    removeFiles(req.file ? [req.file] : []);
+    throw new HttpError(403, "Only HR can verify a qualification record");
+  }
+  const updated = await updateQualification(employeeId, Number(req.params.qualId), parsed.data, req.file, user, isHr);
   res.json(updated);
+});
+
+employeesRouter.delete("/:id/qualifications/:qualId", async (req, res) => {
+  const user = currentUser(req);
+  const employeeId = Number(req.params.id);
+  assertSelfOrHr(user, employeeId, undefined);
+  await deleteQualification(employeeId, Number(req.params.qualId), user, hasRole(user, "HR"));
+  res.json({ ok: true });
 });
 
 employeesRouter.get("/:id/qualifications/:qualId/document", async (req, res) => {
   const { path, name } = await qualificationDocument(Number(req.params.id), Number(req.params.qualId), currentUser(req));
+  res.download(path, name);
+});
+
+// ---------------------------------------------------------------------------
+// Profile photo: the employee sets their own (My profile), or HR sets it from the employee's admin page.
+// Served to any authenticated user (like a name, visible across the org — not sensitive the way CNIC or
+// qualification evidence is), so there is no access check beyond being signed in.
+// ---------------------------------------------------------------------------
+
+async function savePhoto(employeeId: number, file: Express.Multer.File, actorId: number) {
+  const before = await prisma.employee.findUnique({ where: { id: employeeId }, select: { photoPath: true } });
+  if (!before) {
+    removeFiles([file]);
+    throw new HttpError(404, "Employee not found");
+  }
+  await prisma.employee.update({ where: { id: employeeId }, data: { photoPath: relativeUploadPath(file.path), photoMimeType: file.mimetype } });
+  await audit(actorId, "UPDATE", "Employee", employeeId, { photo: before.photoPath ? "replaced" : "set" } as Prisma.InputJsonValue);
+  if (before.photoPath) fs.rm(absoluteUploadPath(before.photoPath), { force: true }, () => {});
+}
+
+employeesRouter.post("/me/photo", tagMaxUploadSize(2), photoUpload.single("photo"), async (req, res) => {
+  const user = currentUser(req);
+  if (!req.file) throw new HttpError(400, "Choose a photo to upload");
+  await savePhoto(user.id, req.file, user.id);
+  res.json({ ok: true });
+});
+
+employeesRouter.post("/:id/photo", requireRole("HR"), tagMaxUploadSize(2), photoUpload.single("photo"), async (req, res) => {
+  const user = currentUser(req);
+  if (!req.file) throw new HttpError(400, "Choose a photo to upload");
+  await savePhoto(Number(req.params.id), req.file, user.id);
+  res.json({ ok: true });
+});
+
+employeesRouter.get("/:id/photo", async (req, res) => {
+  const e = await prisma.employee.findUnique({ where: { id: Number(req.params.id) }, select: { photoPath: true, photoMimeType: true } });
+  if (!e?.photoPath) throw new HttpError(404, "No photo on file");
+  res.type(e.photoMimeType ?? "image/jpeg");
+  res.sendFile(absoluteUploadPath(e.photoPath));
+});
+
+// ---------------------------------------------------------------------------
+// An employee's own personal documents (My profile → My documents): CV, CNIC copy, degree certificate,
+// experience letter, other. The employee uploads, lists and deletes their own; HR may also see them
+// (audited, VIEW_SENSITIVE) and mark one verified. Nobody else — Line Manager, HOD, Finance, Admin,
+// Management — may see or list them at all, the same boundary as qualification records.
+// ---------------------------------------------------------------------------
+
+const EMPLOYEE_DOCUMENT_CATEGORIES = ["CV", "CNIC_COPY", "DEGREE_CERTIFICATE", "EXPERIENCE_LETTER", "OTHER"] as const;
+const employeeDocumentSchema = z.object({
+  category: z.enum(EMPLOYEE_DOCUMENT_CATEGORIES),
+  title: z.string().trim().min(2, "Give the document a title").max(100),
+});
+
+employeesRouter.get("/:id/documents", async (req, res) => {
+  res.json(await listDocuments(Number(req.params.id), currentUser(req)));
+});
+
+employeesRouter.post("/:id/documents", tagMaxUploadSize(5), employeeDocumentUpload.single("file"), async (req, res) => {
+  const user = currentUser(req);
+  const employeeId = Number(req.params.id);
+  if (user.id !== employeeId) {
+    removeFiles(req.file ? [req.file] : []);
+    throw new HttpError(403, "You can only upload your own documents");
+  }
+  const parsed = employeeDocumentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    removeFiles(req.file ? [req.file] : []);
+    throw new HttpError(400, parsed.error.issues.map((i) => i.message).join("; "));
+  }
+  if (!req.file) throw new HttpError(400, "Choose a file to upload");
+  const created = await createDocument(employeeId, parsed.data.category, parsed.data.title, req.file, user.id);
+  res.status(201).json(created);
+});
+
+employeesRouter.delete("/:id/documents/:docId", async (req, res) => {
+  await deleteDocument(Number(req.params.id), Number(req.params.docId), currentUser(req));
+  res.json({ ok: true });
+});
+
+employeesRouter.patch("/:id/documents/:docId", requireRole("HR"), async (req, res) => {
+  const verified = qualBool.optional().parse(req.body.verified);
+  if (verified === undefined) throw new HttpError(400, "Specify whether the document is verified");
+  const updated = await setDocumentVerified(Number(req.params.id), Number(req.params.docId), verified, currentUser(req).id);
+  res.json(updated);
+});
+
+employeesRouter.get("/:id/documents/:docId/file", async (req, res) => {
+  const { path, name } = await documentFile(Number(req.params.id), Number(req.params.docId), currentUser(req));
   res.download(path, name);
 });
 

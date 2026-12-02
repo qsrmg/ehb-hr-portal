@@ -12,6 +12,7 @@ Tick each line and write the agreed value. Every item can be changed later in th
 - **HR contact email (hr@ehb.local)** — a placeholder address; needs the real one.
 - **Exit offboarding starter checklist content** — placeholder wording seeded by migration, not yet reviewed by HR/Admin.
 - **Moon-sighted holiday dates (Eid, Muharram, Rabi-ul-Awal)** — not entered; these vary each year, so HR must enter the dates once announced.
+- **Finance dashboard: who counts as "missing a pay slip" this month** — every ACTIVE employee who had already joined by the end of the month; HR/Finance to confirm this matches who is actually expected to be paid (e.g. someone on unpaid leave for the whole month). The total payroll figure on the same dashboard (summed from the stored gross/net columns) is shown to Finance and Management only, not HR.
 - **Performance appeal time limit, and what Close cycle does to a pending one** — there is no deadline today; an employee can appeal any time after a result is released, even after the cycle is closed, and Close cycle does not stop a still-open acknowledgement or appeal; HR/Management to decide whether a deadline is needed and what closing a cycle should do about either.
 - **Probation employees in Performance cycles** — included exactly like confirmed staff today; HR/Management to decide whether probationary employees should take part, be excluded, or be flagged differently.
 - **An employee's open scorecard on exit mid-cycle** — left exactly where it was today, with no automatic action; HR/Management to decide what should happen to it.
@@ -133,6 +134,14 @@ Also HR/Admin-editable per category (*Assets → Categories*), not global settin
 | ☐ | Training approval chain (Line Manager → HOD → Finance): confirm with HR and Finance | Not in the PDF's roles table | |
 | ☐ | Cost above which Management also approves training | — (off) | |
 
+**Policies: "Applies to" and the Policy link**
+
+Additive migration `20261202094257_document_topic`: a nullable `Document.topic` enum column (`backend/prisma/schema.prisma`), so a policy keeps its link to the pages that enforce it even if HR later renames the title. HR sets or changes it from *Policies* (an inline dropdown per policy, or at upload); nobody else can (`PATCH /documents/:id/topic`, HR only). The per-topic lookup pages use (`GET /documents/policy-link/:topic`) is open to every employee, like the policy list itself, and only ever returns a `POLICY` document (never an `HR_FORM`) — the latest uploaded for that topic, or nothing if none is tagged yet, so a page's "Policy" link is simply absent rather than broken.
+
+| ✓ | Setting | Now | Agreed |
+|---|---|---|---|
+| ☐ | Whether every existing policy must be tagged with a topic before go-live | Not required — an untagged policy stays visible on *Policies* exactly as before; only the "Policy" link on other pages stays absent until HR tags it | |
+
 **Dress Code Policy**
 
 | ✓ | Setting | Now | Agreed |
@@ -217,11 +226,12 @@ Every "I have read / I agree" acknowledgement in the portal (a document that req
 
 **Employment Eligibility Policy — qualification records (slice 1)**
 
-Employment Eligibility Policy (effective 5 October 2026), slice 1 only: `EmployeeQualification` (`backend/prisma/schema.prisma`) lets HR record and verify an employee's qualification claims (type, evidence type, institution, completion date, an optional evidence file, a note); an employee may have several records, and only HR ever writes one — never the employee. A record counts as verified only once it is marked completed *and* HR has verified it (§4: enrolled/in progress is never completed). Visibility is HR and the employee themselves only — read-only for the employee (Verified / Pending verification / No qualification on record, on *My profile*, with their own evidence downloadable). Line Manager, HOD, Finance, Admin and Management get a plain 403, with no exception, including on the evidence download. Every create/update is audited with before/after values; HR opening another employee's qualification records, and anyone downloading an evidence file, are both logged as `VIEW_SENSITIVE`. A requisition/posted job can separately state a *Minimum qualification* (§3). This slice is data capture only; §10's internal-application gate and §12's Management exception (slice 2) and §7–9's internship extension/conversion (slice 3) are now built — see the next entry.
+Employment Eligibility Policy (effective 5 October 2026), slice 1: `EmployeeQualification` (`backend/prisma/schema.prisma`, `subject`/`grade` fields added additively for self-entry) lets HR record and verify an employee's qualification claims for anyone; an employee may also add, edit and delete their own (never someone else's). A record counts as verified only once it is marked completed *and* HR has verified it (§4: enrolled/in progress is never completed) — a self-entered record always starts unverified and only HR can set `verified`, so it can never satisfy the eligibility gate (below) by itself; the gate (`meetsQualification` in `backend/src/services/hiring.ts`) already filtered on `completed && verifiedAt`, so opening self-entry needed no gate change at all. An employee's own edit to a record HR had already verified clears that verification (the content changed, so what was verified no longer matches); HR's own edit to a record it verified does not. Visibility is HR and the employee themselves only — read-only unless it is their own entry (Verified / Pending verification / No qualification on record, on *My profile*, with their own evidence downloadable). Line Manager, HOD, Finance, Admin and Management get a plain 403, with no exception, including on the evidence download. Every create/update/delete is audited with before/after values; HR opening another employee's qualification records, and anyone downloading an evidence file, are both logged as `VIEW_SENSITIVE`. A requisition/posted job can separately state a *Minimum qualification* (§3). §10's internal-application gate and §12's Management exception (slice 2) and §7–9's internship extension/conversion (slice 3) are now built — see the next entry.
 
 | Setting | Controls | Default | Decide |
 |---|---|---|---|
 | Whether a higher degree (e.g. a Master's) is treated as satisfying a stated Bachelor's requirement | Not assumed anywhere in the code; HR must judge each case by hand until this is decided | Not assumed; no automatic equivalence | HR/Management |
+| Whether an employee may edit or delete their own qualification record once HR has verified it | **Built: yes, but editing clears the verification** (a fresh HR check is then needed); delete is allowed even on a verified record (it simply removes the claim, so nothing is gained by it) — not explicitly stated either way by the policy, which only requires HR verification before the gate counts a record, not that a verified record become immutable | Editable/deletable, with the clear-on-edit rule above | HR/Management — confirm this matches intent, or should a verified record instead be fully locked to the employee |
 
 **Employment Eligibility Policy — qualification gate, Management exception and internship lifecycle (slices 2–3)**
 
@@ -231,6 +241,15 @@ Employment Eligibility Policy (effective 5 October 2026), slice 1 only: `Employe
 |---|---|---|---|
 | A rejected internship extension or conversion | Not notified to the employee or their Line Manager at all (the same as a rejected qualification exception) — only HR, as the request's raiser, is told through the approval engine's own notification | Not notified to the employee/Line Manager | HR/Management |
 | An intern with no Requisition they were hired through (e.g. marked an intern by hand for an older record) | §8's mandatory degree-completion check has nothing to check against, so conversion is never blocked for them on that ground | Not blocked; HR/Management judge by hand | HR/Management |
+
+**My profile: photo and documents**
+
+Additive-only (migration `20261202071625_profile_photo_qualification_fields_and_documents`): `Employee.photoPath`/`photoMimeType` (two new nullable columns) and a new `EmployeeDocument` model/`EmployeeDocumentCategory` enum, in `backend/prisma/schema.prisma`. Photo: JPG/PNG/WebP up to 2 MB, checked server-side by file extension *and* the multipart part's declared content type (`backend/src/lib/upload.ts`'s `photoUpload`); served to any authenticated user (not role-restricted — a photo is treated as visible across the org the same way a name already is), never to a signed-out request. Documents: the employee's own CV, CNIC copy, degree certificates, experience letters and other files, PDF/JPG/PNG up to 5 MB, stored under `UPLOAD_DIR/employee-documents` with random filenames, same HR-and-self-only boundary as qualification records (`backend/src/services/employeeDocuments.ts`). Only the employee ever uploads a document (no HR-upload-on-behalf-of path exists); HR's only action is marking one verified or undoing that.
+
+| Setting | Controls | Default | Decide |
+|---|---|---|---|
+| Who may delete an employee's own document | **Built:** only the employee themselves, and only while HR has not yet verified it; once verified, HR un-verifies it first to allow a delete — nobody, including HR, deletes it directly | Self-only, blocked once verified | HR/Management — confirm HR should never delete a document directly, even a mistaken upload |
+| Who may see a profile photo | **Built: any authenticated user**, not just self/HR/Line Manager — matches how a name or designation is already visible across the org | Visible to anyone signed in | HR/Management — confirm a photo should not instead follow the stricter qualification/document boundary |
 
 **Employment of Relatives (Code of Conduct §19)**
 

@@ -81,13 +81,15 @@ await step(2, "HR adds a Bachelor's degree record for Saif Munir Qureshi, with a
   await as("hr@ehb.local", async (page) => {
     await page.goto(`${BASE}/admin/employees/${ctx.aliId}`);
     await page.getByRole("heading", { name: "Saif Munir Qureshi" }).waitFor();
-    await page.getByRole("button", { name: "Add record" }).click();
+    // Scoped to the Qualification card: the page also has a hidden file input for the profile-photo upload.
+    const qualCard = page.locator("section", { has: page.getByRole("heading", { name: "Qualification" }) });
+    await qualCard.getByRole("button", { name: "Add record" }).click();
     await page.getByLabel("Institution (optional)").fill("University of Engineering and Technology");
     const file = path.join(OUT, "degree.pdf");
     fs.writeFileSync(file, "%PDF-1.4 sample degree certificate for the e2e test");
-    await page.locator('input[type="file"]').setInputFiles(file);
+    await qualCard.locator('input[type="file"]').setInputFiles(file);
     // The header's own "Add record" button is hidden once the form is open, so only this one matches now.
-    await page.getByRole("button", { name: "Add record" }).click();
+    await qualCard.getByRole("button", { name: "Add record" }).click();
     await visible(page, "Pending verification");
     await visible(page, "University of Engineering and Technology");
     await snap(page, "hr-adds-qualification");
@@ -98,8 +100,9 @@ await step(2, "HR adds a Bachelor's degree record for Saif Munir Qureshi, with a
 await step(3, "HR marks it completed and verified; Saif Munir Qureshi sees Verified, read-only, on his own profile", async (check) => {
   await as("hr@ehb.local", async (page) => {
     await page.goto(`${BASE}/admin/employees/${ctx.aliId}`);
-    await page.getByRole("button", { name: "Mark completed" }).click();
-    await page.getByRole("button", { name: "Mark verified" }).click();
+    const qualCard = page.locator("section", { has: page.getByRole("heading", { name: "Qualification" }) });
+    await qualCard.getByRole("button", { name: "Mark completed" }).click();
+    await qualCard.getByRole("button", { name: "Mark verified" }).click();
     await visible(page, "Verified", { exact: true });
     await snap(page, "hr-verifies-qualification");
     check("HR marked the record completed and verified");
@@ -108,10 +111,14 @@ await step(3, "HR marks it completed and verified; Saif Munir Qureshi sees Verif
     await page.goto(`${BASE}/profile`);
     await page.getByRole("heading", { name: "Qualification" }).waitFor();
     await visible(page, "Verified", { exact: true });
-    if (await page.getByRole("button", { name: "Add record" }).count()) throw new Error("Saif Munir Qureshi must never see an Add record control on his own qualification");
+    // He can add his own records (a self-entered one would start Unverified) but has no control at all over
+    // this one, since HR entered and verified it, not him.
+    if (await page.getByRole("button", { name: "Mark verified" }).count()) throw new Error("Saif Munir Qureshi must never see a Mark verified control");
+    if (await page.getByRole("button", { name: "Edit" }).count()) throw new Error("Saif Munir Qureshi must never see an Edit control on a record HR entered for him");
+    if (await page.getByRole("button", { name: "Delete" }).count()) throw new Error("Saif Munir Qureshi must never see a Delete control on a record HR entered for him");
     await page.getByRole("button", { name: "Download evidence" }).click();
     await snap(page, "ali-sees-verified");
-    check("Saif Munir Qureshi sees Verified on his own profile, with no edit controls, and can download his own evidence file");
+    check("Saif Munir Qureshi sees Verified on his own profile, with no control over HR's own entry, and can download his own evidence file");
   });
 });
 

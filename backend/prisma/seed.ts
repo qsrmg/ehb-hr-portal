@@ -168,16 +168,16 @@ async function main() {
   // Sample policy PDFs
   const docsDir = path.join(uploadRoot, "documents");
   fs.mkdirSync(docsDir, { recursive: true });
-  for (const [file, title, category, body, requiresAcknowledgement] of [
-    ["seed-leave-policy.pdf", "Leave Policy (draft)", "POLICY", "Sample leave policy. Replace with the approved policy from HR Portal — Final Rules v1.", false],
-    ["seed-attendance-policy.pdf", "Attendance Policy (draft)", "POLICY", "Arrival after 9:25 AM is Late. 6+ hours Present; 4 to under 6 hours Half Day; under 4 hours Absent. Three late arrivals in a month raise a warning to HR.", false],
-    ["seed-cyber-security-incident-response-policy.pdf", "Cyber Security Incident Response Policy", "POLICY", "For employees, interns and contractors. Version 1.0, effective 5 October 2026.", true],
-    ["seed-employment-eligibility-policy.pdf", "Employment Eligibility Policy", "POLICY", "Educational qualification requirements for recruitment, internship conversion and career progression. Effective 5 October 2026.", true],
-    ["seed-assets-management-policy.pdf", "Employee Assets Management Policy", "POLICY", "Issuance, use, protection, maintenance, return and management of EHB-owned assets. Effective 5 October 2026.", true],
-    ["seed-promotion-increment-policy.pdf", "Promotion & Increment Policy", "POLICY", "Salary increments and promotions based on performance, KPI achievement and business requirements, evaluated twice a year (June and December). Effective 5 October 2026.", true],
-    ["seed-resignation-exit-policy.pdf", "Employee Resignation & Exit Policy", "POLICY", "Resignation, notice period, handover, clearance and final settlement for an orderly separation from EHB. Effective 5 October 2026.", true],
-    ["seed-loan-policy.pdf", "Employee Loan / Salary Advance Policy", "POLICY", "Limited financial assistance for genuine personal or emergency requirements, repaid in 2 to 4 equal monthly instalments. Effective 5 October 2026.", true],
-    ["seed-expense-form.pdf", "Expense Claim Form", "HR_FORM", "Sample HR form.", false],
+  for (const [file, title, category, body, requiresAcknowledgement, topic] of [
+    ["seed-leave-policy.pdf", "Leave Policy (draft)", "POLICY", "Sample leave policy. Replace with the approved policy from HR Portal — Final Rules v1.", false, "leave_attendance"],
+    ["seed-attendance-policy.pdf", "Attendance Policy (draft)", "POLICY", "Arrival after 9:25 AM is Late. 6+ hours Present; 4 to under 6 hours Half Day; under 4 hours Absent. Three late arrivals in a month raise a warning to HR.", false, "leave_attendance"],
+    ["seed-cyber-security-incident-response-policy.pdf", "Cyber Security Incident Response Policy", "POLICY", "For employees, interns and contractors. Version 1.0, effective 5 October 2026.", true, "cybersecurity"],
+    ["seed-employment-eligibility-policy.pdf", "Employment Eligibility Policy", "POLICY", "Educational qualification requirements for recruitment, internship conversion and career progression. Effective 5 October 2026.", true, "hiring_eligibility"],
+    ["seed-assets-management-policy.pdf", "Employee Assets Management Policy", "POLICY", "Issuance, use, protection, maintenance, return and management of EHB-owned assets. Effective 5 October 2026.", true, "assets"],
+    ["seed-promotion-increment-policy.pdf", "Promotion & Increment Policy", "POLICY", "Salary increments and promotions based on performance, KPI achievement and business requirements, evaluated twice a year (June and December). Effective 5 October 2026.", true, "promotion_increment"],
+    ["seed-resignation-exit-policy.pdf", "Employee Resignation & Exit Policy", "POLICY", "Resignation, notice period, handover, clearance and final settlement for an orderly separation from EHB. Effective 5 October 2026.", true, "exit"],
+    ["seed-loan-policy.pdf", "Employee Loan / Salary Advance Policy", "POLICY", "Limited financial assistance for genuine personal or emergency requirements, repaid in 2 to 4 equal monthly instalments. Effective 5 October 2026.", true, "loan"],
+    ["seed-expense-form.pdf", "Expense Claim Form", "HR_FORM", "Sample HR form.", false, null],
   ] as const) {
     const full = path.join(docsDir, file);
     await new Promise<void>((resolve) => {
@@ -189,7 +189,7 @@ async function main() {
       doc.end();
     });
     await prisma.document.create({
-      data: { title, category, fileName: file.replace("seed-", ""), path: `documents/${file}`, mimeType: "application/pdf", size: fs.statSync(full).size, uploadedById: hr.id, requiresAcknowledgement },
+      data: { title, category, topic, fileName: file.replace("seed-", ""), path: `documents/${file}`, mimeType: "application/pdf", size: fs.statSync(full).size, uploadedById: hr.id, requiresAcknowledgement },
     });
   }
 

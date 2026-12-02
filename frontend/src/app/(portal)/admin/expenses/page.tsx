@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Card, PageHeader, Spinner, StatusBadge, Table, Tabs, Td } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
@@ -29,7 +30,7 @@ export default function ExpenseClaimsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Expense claims" subtitle="Approved claims waiting for payment, claims in approval, and payment history." />
+      <PageHeader title="Expense claims" subtitle="Approved claims waiting for payment, claims in approval, and payment history." actions={<PolicyLink topic="expense_travel" />} />
       <Card>
         <Tabs
           value={view}

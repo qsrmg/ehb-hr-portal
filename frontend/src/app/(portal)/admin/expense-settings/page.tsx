@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, Field, Input, PageHeader, Select, Spinner } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { post, put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { ExpenseCategory } from "@/components/ExpenseForm";
@@ -162,12 +163,12 @@ export default function ExpenseSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Expense & travel settings" subtitle="Limits, rates and categories for expense claims, travel and training. HR and Finance can change these; changes are recorded in the audit log." />
-      <Card title="Expense Claim rules">
+      <Card title="Expense Claim rules" actions={<PolicyLink topic="expense_travel" />}>
         {settings.loading ? <Spinner /> : settings.error ? <Alert>{settings.error}</Alert> : expenseSettings && (
           <LimitsForm key={keyOf(expenseSettings)} settings={expenseSettings} onSaved={settings.reload} />
         )}
       </Card>
-      <Card title="Travel rules and rates">
+      <Card title="Travel rules and rates" actions={<PolicyLink topic="expense_travel" />}>
         {settings.loading ? <Spinner /> : travelSettings && (
           <LimitsForm key={keyOf(travelSettings)} settings={travelSettings} onSaved={settings.reload} />
         )}

@@ -96,6 +96,10 @@ model Employee {
 
   machineId String? @unique // biometric machine ID
 
+  // Profile photo: set by the employee themselves or by HR. Served only to authenticated users.
+  photoPath     String?
+  photoMimeType String?
+
   // Contact details: editable by the employee
   phone                 String?
   personalEmail         String?
@@ -194,6 +198,9 @@ model Employee {
   qualifications                 EmployeeQualification[]         @relation("EmployeeQualifications")
   qualificationsVerified         EmployeeQualification[]         @relation("QualificationVerifiedBy")
   qualificationsEntered          EmployeeQualification[]         @relation("QualificationCreatedBy")
+  ownDocuments                   EmployeeDocument[]              @relation("EmployeeDocuments")
+  documentsVerified              EmployeeDocument[]              @relation("EmployeeDocumentVerifiedBy")
+  documentsUploaded              EmployeeDocument[]              @relation("EmployeeDocumentUploadedBy")
   qualificationExceptions        QualificationException[]        @relation("QualificationExceptionEmployee")
   qualificationExceptionsGranted QualificationException[]        @relation("QualificationExceptionGrantedBy")
   internshipDecisions            InternshipDecision[]            @relation("InternshipDecisionEmployee")
@@ -263,13 +270,15 @@ enum QualificationEvidenceType {
 }
 
 /**
- * Employment Eligibility Policy (effective 5 October 2026), slice 1: an employee's qualification claim,
- * entered and verified by HR only — never the employee, and never self-service. One employee may have
- * several records (e.g. a Bachelor's and a later professional certification); there is deliberately no
- * unique constraint on employeeId. "completed" distinguishes a finished qualification from one still in
- * progress (§4: merely being enrolled is never equivalent to completion). A record counts as verified only
- * once completed = true AND verifiedAt is set — see backend/src/services/qualifications.ts. No gate reads
- * this yet (that is slice 2/3, not approved); this slice is data capture only.
+ * Employment Eligibility Policy (effective 5 October 2026), slice 1: an employee's qualification claim.
+ * HR enters and verifies records for anyone; an employee may also add their own (My profile), which starts
+ * Unverified (completed and/or verifiedAt unset) until HR verifies it — see backend/src/services/qualifications.ts.
+ * One employee may have several records (e.g. a Bachelor's and a later professional certification); there
+ * is deliberately no unique constraint on employeeId. "completed" distinguishes a finished qualification
+ * from one still in progress (§4: merely being enrolled is never equivalent to completion). A record counts
+ * as verified only once completed = true AND verifiedAt is set; the Employment Eligibility gate
+ * (services/hiring.ts's meetsQualification) already reads only that combination, so a self-entered record
+ * can never satisfy it by itself.
  */
 model EmployeeQualification {
   id           Int                       @id @default(autoincrement())
@@ -278,6 +287,8 @@ model EmployeeQualification {
   type         QualificationType
   evidenceType QualificationEvidenceType
   institution  String?
+  subject      String?
+  grade        String?
   completed    Boolean                   @default(false)
   completedAt  DateTime?                 @db.Date
   documentPath String?
@@ -290,6 +301,39 @@ model EmployeeQualification {
   createdBy    Employee                  @relation("QualificationCreatedBy", fields: [createdById], references: [id])
   createdAt    DateTime                  @default(now())
   updatedAt    DateTime                  @updatedAt
+}
+
+enum EmployeeDocumentCategory {
+  CV
+  CNIC_COPY
+  DEGREE_CERTIFICATE
+  EXPERIENCE_LETTER
+  OTHER
+}
+
+/**
+ * An employee's own personal documents (My profile → My documents): the employee uploads and manages
+ * these; HR may view (audited, VIEW_SENSITIVE) and verify them. Nobody else — Line Manager, HOD, Finance,
+ * Admin, Management — may see or list them, matching the qualification-records boundary. The employee may
+ * delete their own document only while it is not yet HR-verified (verifiedAt unset); once verified it is an
+ * HR-reviewed record and only HR removes it.
+ */
+model EmployeeDocument {
+  id           Int                      @id @default(autoincrement())
+  employeeId   Int
+  employee     Employee                 @relation("EmployeeDocuments", fields: [employeeId], references: [id], onDelete: Cascade)
+  category     EmployeeDocumentCategory
+  title        String
+  path         String
+  fileName     String
+  mimeType     String
+  size         Int
+  verifiedAt   DateTime?
+  verifiedById Int?
+  verifiedBy   Employee?                @relation("EmployeeDocumentVerifiedBy", fields: [verifiedById], references: [id])
+  uploadedById Int
+  uploadedBy   Employee                 @relation("EmployeeDocumentUploadedBy", fields: [uploadedById], references: [id])
+  createdAt    DateTime                 @default(now())
 }
 
 // HR-editable rules (late cutoff, hour thresholds, limits...). Every quota/limit is a setting.
@@ -694,11 +738,35 @@ enum DocumentCategory {
   HR_FORM
 }
 
+/**
+ * "Applies to": a stable topic a policy document is about, independent of its editable title, so a page
+ * can link to "the leave policy" without caring what HR happens to have named the file. Nullable: existing
+ * policies have no topic until HR tags them; a document with no topic is simply never linked from a page.
+ */
+enum DocumentTopic {
+  leave_attendance
+  expense_travel
+  loan
+  exit
+  assets
+  performance
+  promotion_increment
+  hiring_eligibility
+  internship
+  code_of_conduct
+  cybersecurity
+  email_communication
+  dress_code
+  anti_harassment
+  other
+}
+
 model Document {
   id                      Int              @id @default(autoincrement())
   title                   String
   description             String?
   category                DocumentCategory
+  topic                   DocumentTopic?
   fileName                String
   path                    String
   mimeType                String

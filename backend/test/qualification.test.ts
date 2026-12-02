@@ -84,14 +84,53 @@ describe("Qualification records", () => {
     assert.equal(changes.institution!.to, "LUMS");
   });
 
-  test("only HR can create or update a qualification record", async () => {
-    for (const who of [...OTHER_ROLES, "employee"]) {
+  test("HR or the employee themselves can create a qualification record; nobody else can, not even for themselves on someone else's record", async () => {
+    for (const who of OTHER_ROLES) {
       forbidden(await createQualification(who, id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" }));
     }
-    const created = await createQualification("hr", id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" });
-    for (const who of [...OTHER_ROLES, "employee"]) {
-      forbidden(await as(who).patch(`/employees/${id.employee}/qualifications/${created.data.id}`, { completed: true }));
+    // Employee adds their own: starts not completed, not verified, createdBy is themselves.
+    const own = await createQualification("employee", id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" });
+    ok(own, 201);
+    assert.equal(own.data.verified, false);
+    assert.equal((own.data as { createdBy: string }).createdBy, "Ali Raza");
+    // Nobody (not even the employee) can add a qualification record onto someone else's.
+    forbidden(await createQualification("employee", id.hr!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" }));
+
+    const hrEntered = await createQualification("hr", id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" });
+    for (const who of OTHER_ROLES) {
+      forbidden(await as(who).patch(`/employees/${id.employee}/qualifications/${hrEntered.data.id}`, { completed: true }));
     }
+  });
+
+  test("the employee can edit or delete their own record, but never set 'verified', and never touch HR's own entry", async () => {
+    const own = await createQualification("employee", id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", institution: "LUMS", completed: "false" });
+    const hrEntered = await createQualification("hr", id.employee!, { type: "OTHER", evidenceType: "OTHER", completed: "false" });
+
+    // Can edit their own.
+    ok(await as("employee").patch(`/employees/${id.employee}/qualifications/${own.data.id}`, { institution: "LUMS, Lahore", completed: true }));
+
+    // Cannot set 'verified' on their own record.
+    assert.equal((await as("employee").patch(`/employees/${id.employee}/qualifications/${own.data.id}`, { verified: true })).status, 403);
+
+    // Cannot edit or delete the record HR entered for them.
+    assert.equal((await as("employee").patch(`/employees/${id.employee}/qualifications/${hrEntered.data.id}`, { institution: "Changed" })).status, 403);
+    assert.equal((await api.call(token.employee!, "DELETE", `/employees/${id.employee}/qualifications/${hrEntered.data.id}`)).status, 403);
+
+    // Can delete their own.
+    assert.equal((await api.call(token.employee!, "DELETE", `/employees/${id.employee}/qualifications/${own.data.id}`)).status, 200);
+    assert.equal((await as("hr").get(`/employees/${id.employee}/qualifications`)).data.records.some((r: { id: number }) => r.id === own.data.id), false);
+  });
+
+  test("editing their own already-verified record clears the verification; HR's own edit does not", async () => {
+    const own = await createQualification("employee", id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "true" });
+    ok(await as("hr").patch(`/employees/${id.employee}/qualifications/${own.data.id}`, { verified: true }));
+
+    const edited = await as("employee").patch(`/employees/${id.employee}/qualifications/${own.data.id}`, { institution: "A later correction" });
+    assert.equal(edited.data.verified, false, "the employee's own edit to a verified record clears the verification");
+
+    ok(await as("hr").patch(`/employees/${id.employee}/qualifications/${own.data.id}`, { verified: true }));
+    const hrEdited = await as("hr").patch(`/employees/${id.employee}/qualifications/${own.data.id}`, { note: "HR note" });
+    assert.equal(hrEdited.data.verified, true, "HR's own edit to a record it already verified does not clear it");
   });
 
   test("self and HR can read the records; Line Manager, HOD, Finance, Admin and Management get 403, including on the document download", async () => {

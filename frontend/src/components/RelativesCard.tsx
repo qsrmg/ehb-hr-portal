@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, Field, Input, Select, Spinner, StatusBadge, Textarea } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { post, patch } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { fmtDateTime } from "@/lib/format";
@@ -248,7 +249,7 @@ export function RelativesCard({ employeeId, isSelf, canAct }: { employeeId: numb
   const canEditDeclaration = isSelf || canAct;
 
   return (
-    <Card title="Relatives at EHB" actions={(isSelf || canAct) && !adding ? <Button size="sm" onClick={() => setAdding(true)}>Declare a relative</Button> : null}>
+    <Card title="Relatives at EHB" actions={<><PolicyLink topic="code_of_conduct" />{(isSelf || canAct) && !adding && <Button size="sm" onClick={() => setAdding(true)}>Declare a relative</Button>}</>}>
       <div className="space-y-4">
         {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
 

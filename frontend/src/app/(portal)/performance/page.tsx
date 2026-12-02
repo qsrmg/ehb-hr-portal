@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Empty, Field, Input, PageHeader, Spinner, StatusBadge, Table, Tabs, Td } from "@/components/ui";
 import { KpiEditor, PERSPECTIVES, type Kpi } from "@/components/KpiEditor";
+import { PolicyLink } from "@/components/PolicyLink";
 import { hasRole, useAuth } from "@/lib/auth";
 import { post, put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -212,6 +213,7 @@ export default function PerformancePage() {
       <PageHeader
         title="Performance"
         subtitle="Six-monthly Balanced Scorecard: goals agreed at the start, a check-in at three months, then a self-review, the Line Manager's ratings and sign-off by the HOD and HR."
+        actions={<PolicyLink topic="performance" />}
       />
       {rules && (
         <p className="text-xs text-slate-500">

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Alert, Button, Card, Empty, Input, LinkButton, PageHeader, Spinner, StatusBadge, Table, Tabs, Td } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { hasRole, useAuth } from "@/lib/auth";
 import { post, put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -161,7 +162,7 @@ export default function HiringPage() {
       <PageHeader
         title="Jobs and hiring"
         subtitle="Open internal positions, your applications and, for managers and HR, requisitions for new and replacement positions."
-        actions={raises ? <LinkButton href="/hiring/requisitions/new">New requisition</LinkButton> : null}
+        actions={<><PolicyLink topic="hiring_eligibility" />{raises && <LinkButton href="/hiring/requisitions/new">New requisition</LinkButton>}</>}
       />
       <Tabs value={tab} onChange={setTab} options={tabs} />
       {tab === "jobs" && <Jobs />}

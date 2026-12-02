@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ClipboardList, FileSpreadsheet, LogOut, Plane, Receipt, Wallet } from "lucide-react";
-import { LinkButton, PageHeader, Spinner, Table, Td } from "@/components/ui";
+import { Badge, LinkButton, PageHeader, Spinner, Table, Td } from "@/components/ui";
 import { GlassCard } from "@/components/dashboard/GlassCard";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { useApi } from "@/lib/useApi";
@@ -15,7 +15,17 @@ type FinanceDashboard = {
   hiring: { pendingBudgetConfirmationCount: number };
   training: { pendingApprovalCount: number };
   exits: { pendingClearanceCount: number };
-  payroll: { latest: { year: number; month: number; monthName: string; rowsImported: number; createdAt: string } | null };
+  payroll: {
+    thisMonth: {
+      year: number; month: number; monthName: string; uploaded: boolean;
+      uploadedAt: string | null; uploadedBy: string | null; employeesCount: number; skippedCount: number;
+    };
+    payslips: { published: number; pending: number; missing: { id: number; fullName: string }[] };
+    corrections: { id: number; employee: string; year: number; month: number; monthName: string; date: string; correctedBy: string }[];
+    history: { year: number; month: number; monthName: string; uploaded: boolean; employeesCount: number }[];
+    /** Present only for Finance/Management; absent for HR (see backend role gate). */
+    totals?: { grossTotal: number; netTotal: number } | null;
+  };
   needsAction: { id: number; title: string; type: string; typeLabel: string; employee: string; pendingSince: string }[];
 };
 
@@ -37,6 +47,7 @@ export default function FinanceDashboardPage() {
   if (error || !data) return <p className="text-sm text-red-600">{error}</p>;
 
   const pendingAtFinance = data.loans.pendingApprovalCount + data.expenses.pendingApprovalCount + data.travel.pendingApprovalCount + data.hiring.pendingBudgetConfirmationCount + data.training.pendingApprovalCount;
+  const payroll = data.payroll;
 
   return (
     <div className="space-y-6">
@@ -91,35 +102,103 @@ export default function FinanceDashboardPage() {
         </Table>
       </GlassCard>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <GlassCard title="Payroll" actions={<Link href="/admin/payroll" className="text-sm font-semibold text-accent hover:underline">Payroll upload</Link>}>
+      <GlassCard title="Payroll" actions={<Link href="/admin/payroll" className="text-sm font-semibold text-accent hover:underline">Payroll upload</Link>}>
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-primary">
               <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
             </span>
-            {data.payroll.latest ? (
-              <p className="text-sm leading-relaxed text-slate-700">
-                Latest upload: <strong>{data.payroll.latest.monthName} {data.payroll.latest.year}</strong>, {data.payroll.latest.rowsImported} row{data.payroll.latest.rowsImported === 1 ? "" : "s"} imported on {fmtDate(data.payroll.latest.createdAt)}.
-              </p>
-            ) : (
-              <p className="text-sm text-slate-500">No payroll has been uploaded yet.</p>
-            )}
+            <div className="text-sm leading-relaxed text-slate-700">
+              <p className="font-semibold text-charcoal">{payroll.thisMonth.monthName} {payroll.thisMonth.year}</p>
+              {payroll.thisMonth.uploaded ? (
+                <>
+                  <p>Uploaded by {payroll.thisMonth.uploadedBy ?? "—"} on {fmtDate(payroll.thisMonth.uploadedAt!)}.</p>
+                  <p className="text-slate-500">
+                    {payroll.thisMonth.employeesCount} employee{payroll.thisMonth.employeesCount === 1 ? "" : "s"}
+                    {payroll.thisMonth.skippedCount > 0 ? `, ${payroll.thisMonth.skippedCount} row${payroll.thisMonth.skippedCount === 1 ? "" : "s"} skipped` : ""}
+                  </p>
+                </>
+              ) : (
+                <p className="text-slate-500">No payroll uploaded for this month.</p>
+              )}
+            </div>
           </div>
-        </GlassCard>
 
-        <GlassCard title="Exit clearance" actions={<Link href="/exits" className="text-sm font-semibold text-accent hover:underline">Exit clearance</Link>}>
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
-              <LogOut className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <Receipt className="h-5 w-5" aria-hidden="true" />
             </span>
-            <p className="text-sm leading-relaxed text-slate-700">
-              {data.exits.pendingClearanceCount === 0
-                ? "No exit cases are waiting on Finance's clearance."
-                : `${data.exits.pendingClearanceCount} exit case${data.exits.pendingClearanceCount === 1 ? "" : "s"} waiting on Finance's clearance.`}
-            </p>
+            <div className="text-sm leading-relaxed text-slate-700">
+              <p><strong>{payroll.payslips.published}</strong> pay slip{payroll.payslips.published === 1 ? "" : "s"} published, <strong>{payroll.payslips.pending}</strong> pending.</p>
+              {payroll.payslips.missing.length > 0 && (
+                <p className="mt-1 text-xs text-slate-500">
+                  No pay slip yet: {payroll.payslips.missing.slice(0, 8).map((e) => e.fullName).join(", ")}
+                  {payroll.payslips.missing.length > 8 ? `, +${payroll.payslips.missing.length - 8} more` : ""}
+                </p>
+              )}
+            </div>
           </div>
-        </GlassCard>
-      </div>
+
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="text-sm leading-relaxed text-slate-700">
+              {payroll.totals === undefined ? (
+                <p className="text-slate-500">Not shown for your role.</p>
+              ) : payroll.totals ? (
+                <>
+                  <p className="font-semibold text-charcoal">PKR {fmtMoney(payroll.totals.netTotal)} net</p>
+                  <p className="text-xs text-slate-500">PKR {fmtMoney(payroll.totals.grossTotal)} gross, this month</p>
+                </>
+              ) : (
+                <p className="text-slate-500">No payroll uploaded for this month.</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-sm font-semibold text-slate-700">Recent corrections (last 30 days)</h3>
+            <Table head={["Employee", "Month", "Date", "Corrected by"]} empty="No pay slip corrections in the last 30 days.">
+              {payroll.corrections.map((c) => (
+                <tr key={c.id}>
+                  <Td>{c.employee}</Td>
+                  <Td>{c.monthName} {c.year}</Td>
+                  <Td>{fmtDate(c.date)}</Td>
+                  <Td>{c.correctedBy}</Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-semibold text-slate-700">Upload history (last 6 months)</h3>
+            <Table head={["Month", "Status", "Employees"]} empty="No payroll uploaded yet.">
+              {payroll.history.map((h) => (
+                <tr key={`${h.year}-${h.month}`}>
+                  <Td>{h.monthName} {h.year}</Td>
+                  <Td>{h.uploaded ? <Badge tone="green">Uploaded</Badge> : <Badge tone="slate">Not uploaded</Badge>}</Td>
+                  <Td className="tabular-nums">{h.uploaded ? h.employeesCount : "—"}</Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </div>
+      </GlassCard>
+
+      <GlassCard title="Exit clearance" actions={<Link href="/exits" className="text-sm font-semibold text-accent hover:underline">Exit clearance</Link>}>
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+            <LogOut className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <p className="text-sm leading-relaxed text-slate-700">
+            {data.exits.pendingClearanceCount === 0
+              ? "No exit cases are waiting on Finance's clearance."
+              : `${data.exits.pendingClearanceCount} exit case${data.exits.pendingClearanceCount === 1 ? "" : "s"} waiting on Finance's clearance.`}
+          </p>
+        </div>
+      </GlassCard>
 
       <GlassCard title="Quick links">
         <div className="flex flex-wrap gap-2">

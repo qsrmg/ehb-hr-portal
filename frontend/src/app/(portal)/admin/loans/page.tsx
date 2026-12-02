@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Card, Info, PageHeader, Spinner, StatusBadge, Table, Tabs, Td } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { useApi } from "@/lib/useApi";
 import { fmtMoney } from "@/lib/format";
 
@@ -36,7 +37,7 @@ export default function LoansAdminPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Loans" subtitle="Loan / salary advance requests, repayment schedules and outstanding balances. Open a request to record an instalment recovered, an early settlement, or to withdraw the facility." />
+      <PageHeader title="Loans" subtitle="Loan / salary advance requests, repayment schedules and outstanding balances. Open a request to record an instalment recovered, an early settlement, or to withdraw the facility." actions={<PolicyLink topic="loan" />} />
       {view === "active" && <Card><Info label="Outstanding total" value={`PKR ${fmtMoney(outstandingTotal)}`} /></Card>}
       <Card>
         <Tabs value={view} onChange={setView} options={options} />

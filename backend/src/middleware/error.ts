@@ -14,13 +14,14 @@ export const notFound: RequestHandler = (req, _res, next) => {
   next(new HttpError(404, `Route not found: ${req.method} ${req.originalUrl}`));
 };
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   let status = 500;
   let message: string = err.message;
   if (err instanceof HttpError) status = err.status;
   else if (err instanceof multer.MulterError) {
     status = 400;
-    message = err.code === "LIMIT_FILE_SIZE" ? "File is too large (max 10 MB)" : err.message;
+    const maxMB = (req as typeof req & { maxUploadSizeMB?: number }).maxUploadSizeMB ?? 10;
+    message = err.code === "LIMIT_FILE_SIZE" ? `File is too large (max ${maxMB} MB)` : err.message;
   } else if (err instanceof ZodError) {
     status = 400;
     message = err.issues.map((i) => i.message).join("; ");

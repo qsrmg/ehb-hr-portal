@@ -393,6 +393,32 @@ describe("Employment Eligibility Policy: qualification gate and exception", () =
     ok(await as("employee").post(`/hiring/jobs/${job.id}/apply`, {}), 201);
   });
 
+  test("a self-entered, unverified qualification never satisfies the gate; once HR verifies it, it does", async () => {
+    await freshEmployee("selfentry", "Omar Sheikh");
+    const job = await makeJob();
+
+    const fd = new FormData();
+    fd.append("type", "BACHELORS");
+    fd.append("evidenceType", "DEGREE_CERTIFICATE");
+    fd.append("completed", "true");
+    const created = await fetch(`${api.base}/employees/${id.selfentry}/qualifications`, { method: "POST", headers: { Authorization: `Bearer ${token.selfentry}` }, body: fd });
+    assert.equal(created.status, 201, "the employee may add their own record");
+    const row = (await created.json()) as { id: number; verified: boolean };
+    assert.equal(row.verified, false);
+
+    // Completed and on file, but self-entered and unverified: still blocked.
+    const blocked = await as("selfentry").post(`/hiring/jobs/${job.id}/apply`, {});
+    assert.equal(blocked.status, 400, "a self-entered, unverified record never satisfies the gate by itself");
+
+    // The employee cannot verify their own record.
+    assert.equal((await as("selfentry").patch(`/employees/${id.selfentry}/qualifications/${row.id}`, { verified: true })).status, 403);
+
+    // Once HR verifies the very same record, it satisfies the gate.
+    ok(await as("hr").patch(`/employees/${id.selfentry}/qualifications/${row.id}`, { verified: true }));
+    assert.deepEqual((await as("selfentry").get(`/hiring/jobs/${job.id}`)).data.eligibility, []);
+    ok(await as("selfentry").post(`/hiring/jobs/${job.id}/apply`, {}), 201);
+  });
+
   test("a Higher Degree does not satisfy a Bachelor's requirement unless hiring.higherDegreeSatisfiesBachelors is also on", async () => {
     await freshEmployee("other", "Zain Ahmed");
     await giveQualification("other", "HIGHER_DEGREE", true);

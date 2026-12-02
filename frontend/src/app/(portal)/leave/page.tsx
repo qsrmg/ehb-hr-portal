@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Card, EmptyState, LinkButton, PageHeader, Spinner, StatusBadge, Table, Td } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { fmtDate } from "@/lib/format";
@@ -42,7 +43,7 @@ export default function LeavePage() {
       <PageHeader
         title="Leave"
         subtitle={`Calendar year ${year}. Quotas are pro-rated for new joiners; up to 14 unused Annual Leave days carry forward.`}
-        actions={<LinkButton href="/requests/new/leave">Apply for leave</LinkButton>}
+        actions={<><PolicyLink topic="leave_attendance" /><LinkButton href="/requests/new/leave">Apply for leave</LinkButton></>}
       />
       <Card title="Reporting sickness today">
         <p className="mb-3 text-sm text-slate-600">If you are sick today, tell your Line Manager straight away (within 24 hours), separately from applying for Sick Leave once you are back.</p>

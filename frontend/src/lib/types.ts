@@ -15,7 +15,7 @@ export type InternshipDecision = {
 };
 
 export type Profile = {
-  id: number; code: string; email: string; fullName: string; designation: string | null; status: string; roles: Role[];
+  id: number; code: string; email: string; fullName: string; hasPhoto: boolean; designation: string | null; status: string; roles: Role[];
   department: { id: number; name: string; dressCodeNotes?: string | null } | null; manager: { id: number; fullName: string; code: string } | null; joiningDate: string; probationEndDate?: string | null; roleSince?: string | null; grade?: string | null;
   confirmedAt?: string | null; probationStatus?: ProbationStatus; probationHistory?: ProbationHistory;
   employmentType?: EmploymentType; internshipEndDate?: string | null; internshipHistory?: InternshipDecision[];

@@ -8,6 +8,10 @@ import { ROLE_LABELS } from "@/lib/auth";
 import { QualificationCard } from "@/components/QualificationCard";
 import { InternshipCard } from "@/components/InternshipCard";
 import { RelativesCard } from "@/components/RelativesCard";
+import { DocumentsCard } from "@/components/DocumentsCard";
+import { PhotoUpload } from "@/components/PhotoUpload";
+import { PolicyLink } from "@/components/PolicyLink";
+import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
@@ -51,7 +55,8 @@ function ContactForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
 }
 
 export default function ProfilePage() {
-  const { data, loading, error, setData } = useApi<Profile>("/employees/me");
+  const { data, loading, error, setData, reload } = useApi<Profile>("/employees/me");
+  const { refresh } = useAuth();
 
   if (loading) return <Spinner />;
   if (error || !data) return <Alert>{error}</Alert>;
@@ -60,6 +65,18 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <PageHeader title="My profile" subtitle="You can update your contact details. Ask HR to change job, department, manager or bank details." />
       <Card title="Job information">
+        <div className="mb-5">
+          <PhotoUpload
+            employeeId={data.id}
+            fullName={data.fullName}
+            hasPhoto={data.hasPhoto}
+            self
+            onChanged={async () => {
+              await reload();
+              await refresh();
+            }}
+          />
+        </div>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Info label="Employee code" value={data.code} labelClassName={LABEL_CLASS} />
           <Info label="Name" value={data.fullName} labelClassName={LABEL_CLASS} />
@@ -85,7 +102,7 @@ export default function ProfilePage() {
         {data.department?.dressCodeNotes && (
           <div className="mt-4 rounded-md bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200">
             <span className="font-medium text-slate-700">Dress code notes for {data.department.name}: </span>
-            {data.department.dressCodeNotes}
+            {data.department.dressCodeNotes} <PolicyLink topic="dress_code" />
           </div>
         )}
       </Card>
@@ -96,7 +113,9 @@ export default function ProfilePage() {
 
       <InternshipCard emp={data} canAct={false} />
 
-      <QualificationCard employeeId={data.id} canAct={false} />
+      <QualificationCard employeeId={data.id} canAct={false} canSelfEdit />
+
+      <DocumentsCard employeeId={data.id} canVerify={false} />
 
       <RelativesCard employeeId={data.id} isSelf canAct={false} />
 

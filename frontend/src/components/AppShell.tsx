@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { Logo } from "@/components/brand";
 import { Icon, type IconName } from "@/components/icons";
 import { ActivityStrip } from "@/components/ActivityStrip";
+import { Avatar } from "@/components/Avatar";
 
 // Signed-in layout: white sidebar with the menu for the user's roles, the user and Sign out at the bottom.
 
@@ -71,7 +72,7 @@ const NAV: NavGroup[] = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, photoVersion } = useAuth();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -122,10 +123,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
       <div className="border-t border-line px-3 pb-3 pt-3">
-        <div className="px-3">
-          <div className="truncate text-sm font-bold text-charcoal">{user.fullName}</div>
-          <div className="mt-0.5 text-xs text-dim">Employee code {user.code}</div>
-          <div className="mt-0.5 truncate text-xs text-dim/80">{roles}</div>
+        <div className="flex items-center gap-2.5 px-3">
+          <Avatar src={user.hasPhoto ? `/employees/${user.id}/photo` : null} fullName={user.fullName} size="sm" refreshKey={photoVersion} />
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold text-charcoal">{user.fullName}</div>
+            <div className="mt-0.5 text-xs text-dim">Employee code {user.code}</div>
+            <div className="mt-0.5 truncate text-xs text-dim/80">{roles}</div>
+          </div>
         </div>
         <div className="mt-2 space-y-0.5">
           {link({ href: "/notifications", label: "Notifications", icon: "bell" }, unread)}

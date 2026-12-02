@@ -57,6 +57,12 @@ export const patch = <T>(path: string, body: unknown) => api<T>(path, { method: 
 
 export const del = <T>(path: string) => api<T>(path, { method: "DELETE" });
 
+/** An object URL for a protected file (an image to show inline, say), using the auth token. Caller revokes it. */
+export async function fetchBlobUrl(path: string) {
+  const res = await request(path);
+  return URL.createObjectURL(await res.blob());
+}
+
 /** Downloads a protected file (PDF etc.) using the auth token. */
 export async function download(path: string, fallbackName = "download") {
   const res = await request(path);

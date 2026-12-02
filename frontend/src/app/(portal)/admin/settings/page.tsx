@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, Field, Input, PageHeader, Spinner, Switch } from "@/components/ui";
+import { PolicyLink, type PolicyTopic } from "@/components/PolicyLink";
 import { put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 
@@ -13,18 +14,18 @@ const hintFor = (s: Setting) => (s.boolean ? undefined : s.default ? `Default: $
 
 // Groups follow the setting-key prefixes already in use (backend/src/lib/settings.ts); nothing is renamed or
 // removed, this only decides which heading a key's fields sit under.
-const GROUPS: { title: string; prefixes: string[] }[] = [
-  { title: "Attendance", prefixes: ["attendance.", "attendanceUpdate."] },
+const GROUPS: { title: string; prefixes: string[]; topic?: PolicyTopic }[] = [
+  { title: "Attendance", prefixes: ["attendance.", "attendanceUpdate."], topic: "leave_attendance" },
   { title: "Approvals and reminders", prefixes: ["reminders.", "office."] },
   { title: "Pay slips", prefixes: ["payroll."] },
-  { title: "Exit and resignation", prefixes: ["exit."] },
-  { title: "Performance", prefixes: ["performance."] },
-  { title: "Hiring", prefixes: ["hiring."] },
-  { title: "Loans", prefixes: ["loan."] },
-  { title: "Assets", prefixes: ["assets."] },
+  { title: "Exit and resignation", prefixes: ["exit."], topic: "exit" },
+  { title: "Performance", prefixes: ["performance."], topic: "performance" },
+  { title: "Hiring", prefixes: ["hiring."], topic: "hiring_eligibility" },
+  { title: "Loans", prefixes: ["loan."], topic: "loan" },
+  { title: "Assets", prefixes: ["assets."], topic: "assets" },
   { title: "Activity monitoring", prefixes: ["activity."] },
   { title: "Tasks", prefixes: ["tasks."] },
-  { title: "Relatives", prefixes: ["relatives."] },
+  { title: "Relatives", prefixes: ["relatives."], topic: "code_of_conduct" },
 ];
 
 function SettingsForm({ settings, onSaved }: { settings: Setting[]; onSaved: () => void }) {
@@ -53,9 +54,12 @@ function SettingsForm({ settings, onSaved }: { settings: Setting[]; onSaved: () 
 
   return (
     <form onSubmit={save} className="space-y-8 pb-20">
-      {[...groups, ...(other.length ? [{ title: "Other", items: other }] : [])].map((g) => (
+      {[...groups, ...(other.length ? [{ title: "Other", items: other, topic: undefined, prefixes: [] }] : [])].map((g) => (
         <div key={g.title}>
-          <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-slate-500">{g.title}</h2>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wide text-slate-500">
+            {g.title}
+            {g.topic && <PolicyLink topic={g.topic} className="font-display text-xs font-semibold normal-case tracking-normal" />}
+          </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {g.items.map((s) => (
               <Field key={s.key} label={s.label} hint={hintFor(s)} labelClassName={FIELD_LABEL_CLASS}>

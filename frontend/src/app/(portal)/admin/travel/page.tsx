@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Card, PageHeader, Spinner, StatusBadge, Table, Tabs, Td } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { hasRole, useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -49,7 +50,7 @@ export default function TravelAdminPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Travel" subtitle="Approved trips to book, advances and settlements to pay, and unspent advances to recover. Open a trip to act on it." />
+      <PageHeader title="Travel" subtitle="Approved trips to book, advances and settlements to pay, and unspent advances to recover. Open a trip to act on it." actions={<PolicyLink topic="expense_travel" />} />
       <Card>
         <Tabs value={view} onChange={setView} options={options} />
         {loading ? <Spinner /> : error ? <Alert>{error}</Alert> : (

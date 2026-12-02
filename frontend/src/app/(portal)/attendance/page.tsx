@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Alert, Card, LinkButton, PageHeader, Spinner, Stat } from "@/components/ui";
 import { AttendanceTable, MonthPicker, type MonthData } from "@/components/AttendanceMonth";
+import { PolicyLink } from "@/components/PolicyLink";
 import { useApi } from "@/lib/useApi";
 import { currentMonth, fmtDate } from "@/lib/format";
 
@@ -20,7 +21,7 @@ export default function AttendancePage() {
       <PageHeader
         title="My attendance"
         subtitle={data ? `Late after ${data.rules.lateAfter} · ${data.rules.presentHours}+ hours Present · ${data.rules.halfDayHours} to under ${data.rules.presentHours} hours Half Day` : undefined}
-        actions={<LinkButton href="/requests/new/attendance-update">Request attendance update</LinkButton>}
+        actions={<><PolicyLink topic="leave_attendance" /><LinkButton href="/requests/new/attendance-update">Request attendance update</LinkButton></>}
       />
       <MonthPicker month={month} onChange={setMonth} />
       {loading && <Spinner />}

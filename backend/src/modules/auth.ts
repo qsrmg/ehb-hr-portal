@@ -35,7 +35,7 @@ authRouter.get("/me", requireAuth, async (req, res) => {
   const user = currentUser(req);
   const extra = await prisma.employee.findUniqueOrThrow({
     where: { id: user.id },
-    select: { designation: true, department: { select: { name: true } }, manager: { select: { fullName: true } }, _count: { select: { reports: true } } },
+    select: { designation: true, department: { select: { name: true } }, manager: { select: { fullName: true } }, _count: { select: { reports: true } }, photoPath: true },
   });
   res.json({
     ...user,
@@ -43,6 +43,7 @@ authRouter.get("/me", requireAuth, async (req, res) => {
     department: extra.department?.name ?? null,
     manager: extra.manager?.fullName ?? null,
     hasTeam: extra._count.reports > 0,
+    hasPhoto: !!extra.photoPath,
   });
 });
 

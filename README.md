@@ -135,6 +135,18 @@ One command runs every browser test (design screenshots, Travel, My Inventory, R
 - **Misrepresentation or misuse:** Finance or HR can withdraw the facility with a note; the amount already owed stays recoverable.
 - **On exit:** an outstanding balance is pre-filled into the final settlement, the same pattern as an unsettled travel advance.
 
+## Finance dashboard
+
+Sidebar: *Finance dashboard* (Finance, HR and Management). One page covering outstanding loans, expense claims to pay, unsettled travel advances, requests waiting on Finance, exit clearance and payroll.
+
+- **Payroll section**, built only from data the portal already holds — it never calculates salary:
+  - **This month:** uploaded or not, upload date, who uploaded it, how many employees' slips were created, and how many rows were skipped (unmatched).
+  - **Pay slips:** how many are published for the month versus how many active, already-joined employees still have none (names only — no amounts).
+  - **Recent corrections:** HR's pay slip edits in the last 30 days — employee, month, date and who corrected it, never the amount or the reason (the same privacy rule as the pay slip correction notification itself).
+  - **Upload history:** the last 6 months, each as uploaded/not uploaded with its employee count, linking to *Payroll upload*.
+  - **Total payroll this month:** the gross and net totals, summed directly from the stored pay slip columns — shown to Finance and Management only; HR does not receive this figure from the API at all (an explicit exception to Finance/HR/Management otherwise sharing this dashboard equally).
+- An employee or Line Manager gets a 403 from `/api/finance/dashboard` and sees no "Finance dashboard" link in the sidebar at all.
+
 ## Performance (BSC)
 
 Balanced Scorecard cycles (sidebar: *Performance*). HR sets each cycle's own dates; six-monthly is the expected cadence, but nothing in the system enforces it.
@@ -191,15 +203,15 @@ Sidebar: HR Admin → *Relatives* (HR and Management); the declaration itself li
 
 ## Employment Eligibility Policy — qualification records (slice 1)
 
-From the approved Employment Eligibility Policy (effective 5 October 2026). This slice is data capture only — no
-gate uses it yet.
+From the approved Employment Eligibility Policy (effective 5 October 2026).
 
 - **On a requisition/posted job:** HR states a *Minimum qualification* (Not specified / Bachelor's degree / Professional certification / Other, with an optional free-text detail), shown on the requisition and on the posted job for applicants (§3).
-- **Employee qualification records:** HR only — never the employee — adds, edits and verifies an employee's qualification claims from their employee record: type (Bachelor's / Higher degree / Professional certification / Other), evidence type (degree certificate, provisional certificate, transcript, completion certificate, institution verification, professional certification or other, per §5), institution, completion date, an optional evidence file (PDF/JPG/PNG) and a note. An employee may have several records (e.g. a Bachelor's and a later professional certification).
-- **Completed vs verified:** "completed" means the qualification has actually finished — enrolled or in progress is never completed (§4). A record counts as **verified** only once it is marked completed *and* HR has verified it; HR can mark a provisional or completion certificate completed once satisfied, per §4–5.
-- **Boundary — HR only:** only HR and the employee themselves (read-only: Verified / Pending verification / No qualification on record, on *My profile*, with their own evidence downloadable) can see a qualification record or its evidence file. Line Manager, HOD, Finance, Admin and Management get a plain 403, with no exception — including on the evidence download.
-- **Audit:** every create/update is logged with before/after values. Opening another employee's qualification records as HR, and downloading an evidence file (by anyone), are both logged as `VIEW_SENSITIVE`.
-- **Not yet built by this slice:** it is data capture only — see the next two sections for where this data is actually read.
+- **Employee qualification records:** HR adds, edits and verifies an employee's qualification claims from their employee record; an employee may also add their own degrees from *My profile* (see "My profile: photo and documents" below) — degree/level, subject, institution, completion year, grade/CGPA, evidence type (degree certificate, provisional certificate, transcript, completion certificate, institution verification, professional certification or other, per §5), an optional evidence file (PDF/JPG/PNG) and a note. An employee may have several records (e.g. a Bachelor's and a later professional certification).
+- **Completed vs verified:** "completed" means the qualification has actually finished — enrolled or in progress is never completed (§4). A record counts as **verified** only once it is marked completed *and* HR has verified it; a self-entered record always starts Unverified and only HR can verify it, so it can never satisfy the eligibility gate below by itself.
+- **Self-entry rules:** the employee can edit or delete only the records they themselves added (never one HR entered for them), and can never set "verified" themselves. Editing their own already-verified record clears the verification, since what HR verified no longer matches the new content; HR's own edit to a record it verified does not.
+- **Boundary — HR and the employee only:** only HR and the employee themselves (read-only unless it is their own entry: Verified / Pending verification / No qualification on record, on *My profile*, with their own evidence downloadable) can see a qualification record or its evidence file. Line Manager, HOD, Finance, Admin and Management get a plain 403, with no exception — including on the evidence download.
+- **Audit:** every create/update/delete is logged with before/after values. Opening another employee's qualification records as HR, and downloading an evidence file (by anyone), are both logged as `VIEW_SENSITIVE`.
+- See the next two sections for where this data is actually read (the gate already only ever counts completed + verified records, so opening self-entry needed no change there).
 
 ## Employment Eligibility Policy — qualification gate, Management exception and internship lifecycle (slices 2–3)
 
@@ -213,6 +225,29 @@ Builds on the qualification records above. §10's internal-application gate (sli
 - **Self-decision guard:** for the qualification exception, the extension and the conversion alike, the subject employee can never approve or reject the request about themselves, even holding Management — the same narrow check, applied to these three request types only; every other request type keeps the approval engine's ordinary self-approval rule.
 - **Visibility:** employment type, internship end date and the intern's decision history are visible wherever probation status is today — the employee themselves, their Line Manager, HR and Management; never Finance or Admin. Qualification records themselves stay HR and the employee only (slice 1's boundary, unchanged). The extension/conversion request itself is visible to HR, Management, the subject employee and their Line Manager only — not the HR colleague's own manager, which the approval engine's generic visibility rule would otherwise grant (the same correction already applied to the qualification exception).
 - **Audit and notifications:** `EXTEND_INTERNSHIP` and `CONVERT_TO_PERMANENT` are audited against the employee, with before/after values. The employee and their Line Manager are told once Management decides — never the reason, note or any qualification detail. (A rejection is not notified to either, the same as a qualification exception's rejection.)
+
+## My profile: photo and documents
+
+Additive to *My profile* (sidebar: *My profile*) and the employee's admin record, built only from data the
+portal already captures — no new approval chain, no payroll or salary link.
+
+- **Profile photo:** the employee uploads or replaces their own photo from *My profile*; HR can also set or
+  replace it from the employee's admin record. JPG, PNG or WebP, up to 2 MB, checked server-side by both
+  file extension and declared content type, never just the filename. Shown as the avatar in the sidebar's
+  user block and at the top of *My profile* and the admin record, with an initials circle as the fallback
+  while there is none. Served to any authenticated user (not role-restricted the way qualification records
+  or documents are — a photo is visible across the org the same way a name already is), but never to a
+  signed-out request. Every upload or replacement is audited against the employee.
+- **My documents:** a card on *My profile* where the employee uploads their own CV, CNIC copy, degree
+  certificates, experience letters or other files — title, category, PDF/JPG/PNG up to 5 MB — and can
+  download or delete them. A document can only be deleted while HR has not yet verified it; once verified,
+  HR un-verifies it first if it ever needs removing. HR sees the identical list on the employee's admin
+  record and can mark a document verified (or undo that); HR has no separate upload path of its own — only
+  the employee uploads their own. **Boundary — HR and the employee only**, the same as qualification
+  records: Line Manager, HOD, Finance, Admin and Management all get a plain 403, including on the file
+  download. Files are stored under `UPLOAD_DIR/employee-documents` with random, non-guessable names, never
+  in a public path. Every HR list view or download is logged `VIEW_SENSITIVE`; the employee's own read is
+  not.
 
 ## Probation confirmation
 
@@ -247,6 +282,16 @@ Sidebar: *Assets* (Admin, HR, Finance, Management) and *My Inventory* (everyone)
 - **Exit clearance:** unreturned items and accounts block IT/Admin's clearance card (*Resignation & exit clearance*), as before. Management can now authorise in writing that an employee keeps an item past their exit; a retained item no longer blocks clearance, and is shown separately from "outstanding".
 - **Privacy:** the purchase cost is visible only to Admin, Finance and Management (HR sees it only on the specific recovery decision, which is audited). Recovery amounts are visible to Admin, HR, Finance, Management and the employee themselves; a Line Manager sees that a report or a clearance item exists, never the amount.
 - **Policy acknowledgement:** HR publishes the Employee Assets Management Policy and the Cyber Security Incident Response Policy as documents under *Policies*, the same acknowledgement mechanism as the Dress Code Policy below.
+
+## Policies: "Applies to" and the Policy link
+
+Connects an uploaded policy to the pages that already enforce its rules, so a page can point at the right
+file without depending on whatever title HR happened to give it.
+
+- **"Applies to" topic:** HR picks a topic (Leave & Attendance, Expense & Travel, Loan, Resignation & Exit, Assets, Performance, Promotion & Increment, Hiring Eligibility, Internship, Code of Conduct, Cybersecurity, Email & Communication, Dress Code, Anti-Harassment, Other) when uploading a policy under *Policies*, or afterwards from the same page — an inline dropdown next to each policy, visible to HR only. An older policy with no topic yet stays exactly as it is; HR tags it whenever convenient. Setting or changing the topic is the only thing this adds to the upload/edit flow — title, description and acknowledgement work exactly as before.
+- **The Policy link:** a small reusable "ⓘ Policy" link, shown on the pages whose rules it backs — Leave, Attendance, the leave/attendance-update/overtime request forms, Expense claims, Travel, the expense/travel claim forms, Loan requests and the Loans admin page, Resignation & exit clearance, My inventory and the asset request form, Performance, Jobs & hiring (including a job's own stated minimum qualification), the Qualification card, the Internship card, the Relatives card (Code of Conduct §19), and My profile's dress code notes. It opens the file the same way *Download* does elsewhere, and its tooltip shows the policy's title and upload date. Where a page already states a rule as text (the expense payout dates, the loan limits), the link sits next to that text; the text itself is never rewritten.
+- **No broken links:** the link reads the latest uploaded policy for that topic; if HR has not tagged (or not yet uploaded) one, the link is simply not shown — never a dead link, never a "no policy" message cluttering the page.
+- **Read access:** the policy list, and the per-topic lookup the link uses, stay open to every employee, same as *Policies* itself. Only HR can set or change a topic; this adds no new write access for anyone else.
 
 ## Dress Code Policy
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Alert, Button, Card, Field, Info, Input, PageHeader, Select, Spinner, StatusBadge, Table, Td, Textarea } from "@/components/ui";
+import { PolicyLink } from "@/components/PolicyLink";
 import { download, patch, post } from "@/lib/api";
 import { hasRole, useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
@@ -368,6 +369,7 @@ export default function ExitCasePage() {
         subtitle={<>{c.employee.code} · {c.typeLabel} · last working day {fmtDate(c.lastWorkingDay)}</>}
         actions={
           <>
+            <PolicyLink topic="exit" />
             {c.canIssueLetters && (
               <Button loading={actions.busy === "letters"} onClick={() => actions.run("letters", () => post(`/exits/${c.id}/letters`)).then(say(c.employee.personalEmail ? `Letters emailed to ${c.employee.personalEmail}.` : "Letters issued. There is no personal email on file, so download them and send them yourself."))}>
                 {c.letters ? "Issue letters again" : "Issue experience & relieving letters"}

@@ -12,6 +12,8 @@ import { AssetClearanceCard } from "@/components/AssetPanels";
 import { ProbationCard } from "@/components/ProbationCard";
 import { InternshipCard } from "@/components/InternshipCard";
 import { QualificationCard } from "@/components/QualificationCard";
+import { DocumentsCard } from "@/components/DocumentsCard";
+import { PhotoUpload } from "@/components/PhotoUpload";
 import { RelativesCard } from "@/components/RelativesCard";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
@@ -182,6 +184,12 @@ export default function EmployeeDetailPage() {
       />
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
 
+      {isHr && (
+        <Card title="Photo">
+          <PhotoUpload employeeId={emp.id} fullName={emp.fullName} hasPhoto={emp.hasPhoto} self={false} onChanged={reload} />
+        </Card>
+      )}
+
       {isHr ? (
         // Re-keyed when probation changes outside this form (Confirm/Extend below), so the "On probation
         // until" field it holds in local state does not go stale, the same way KpiEditor re-keys on save.
@@ -202,7 +210,9 @@ export default function EmployeeDetailPage() {
 
       <InternshipCard emp={emp} canAct={isHr} onChanged={reload} />
 
-      <QualificationCard employeeId={emp.id} canAct={isHr} />
+      <QualificationCard employeeId={emp.id} canAct={isHr} canSelfEdit={emp.id === user?.id} />
+
+      <DocumentsCard employeeId={emp.id} canVerify={isHr} />
 
       <RelativesCard employeeId={emp.id} isSelf={emp.id === user?.id} canAct={isHr} />
 

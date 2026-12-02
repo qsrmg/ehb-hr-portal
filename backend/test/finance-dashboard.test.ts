@@ -2,7 +2,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
-import { toDate, todayYmd } from "../src/lib/dates.js";
+import { MONTHS, toDate, todayYmd } from "../src/lib/dates.js";
 import { PASSWORD, resetDatabase, startServer, useMemoryTransport } from "./helpers.js";
 
 describe("Finance dashboard", () => {
@@ -54,6 +54,9 @@ describe("Finance dashboard", () => {
   beforeEach(async () => {
     await prisma.request.deleteMany({});
     await prisma.exitCase.deleteMany({});
+    // Payslip must go first: PayrollUpload's FK from Payslip is ON DELETE RESTRICT (PayslipRevision then
+    // cascades from Payslip).
+    await prisma.payslip.deleteMany({});
     await prisma.payrollUpload.deleteMany({});
   });
 
@@ -131,13 +134,96 @@ describe("Finance dashboard", () => {
     assert.equal((await get("fin")).data.exits.pendingClearanceCount, 1);
   });
 
-  test("the latest payroll upload, if any", async () => {
-    assert.equal((await get("fin")).data.payroll.latest, null);
-    await prisma.payrollUpload.create({ data: { year: 2026, month: 1, fileName: "payroll-2026-01.xlsx", uploadedById: id.fin!, rowsImported: 10, unmatched: [] } });
-    await prisma.payrollUpload.create({ data: { year: 2026, month: 2, fileName: "payroll-2026-02.xlsx", uploadedById: id.fin!, rowsImported: 12, unmatched: [] } });
-    const latest = (await get("fin")).data.payroll.latest;
-    assert.equal(latest.month, 2);
-    assert.equal(latest.monthName, "February");
-    assert.equal(latest.rowsImported, 12);
+  describe("payroll section", () => {
+    const [curYear, curMonth] = todayYmd().split("-").map(Number) as [number, number];
+    const ALL_EMPLOYEES = ["ceo", "hr", "fin", "hamza", "ali", "bob", "outsider"];
+
+    const upload = (year: number, month: number, uploadedById: number, rowsImported: number, unmatched: string[] = []) =>
+      prisma.payrollUpload.create({ data: { year, month, fileName: `payroll-${year}-${String(month).padStart(2, "0")}.xlsx`, uploadedById, rowsImported, unmatched } });
+
+    const payslip = (uploadId: number, employeeId: number, year: number, month: number, gross = 50000, netPay = 45000) =>
+      prisma.payslip.create({ data: { uploadId, employeeId, year, month, gross, netPay } });
+
+    /** Every before/after figure is 0: these tests only check what the dashboard surfaces (never an amount). */
+    const revision = (payslipId: number, correctedById: number, createdAt: Date) =>
+      prisma.payslipRevision.create({
+        data: {
+          payslipId, correctedById, createdAt, reason: "Corrected basic pay",
+          basicBefore: 0, basicAfter: 0, houseRentBefore: 0, houseRentAfter: 0, medicalBefore: 0, medicalAfter: 0,
+          conveyanceBefore: 0, conveyanceAfter: 0, fuelBefore: 0, fuelAfter: 0, mobileBefore: 0, mobileAfter: 0,
+          grossBefore: 0, grossAfter: 0, incomeTaxBefore: 0, incomeTaxAfter: 0, eobiBefore: 0, eobiAfter: 0,
+          providentFundBefore: 0, providentFundAfter: 0, totalDeductionsBefore: 0, totalDeductionsAfter: 0, netPayBefore: 0, netPayAfter: 0,
+        },
+      });
+
+    test("no payroll uploaded for this month: the empty state", async () => {
+      const d = (await get("fin")).data;
+      assert.equal(d.payroll.thisMonth.uploaded, false);
+      assert.equal(d.payroll.thisMonth.year, curYear);
+      assert.equal(d.payroll.thisMonth.month, curMonth);
+      assert.equal(d.payroll.thisMonth.uploadedBy, null);
+      assert.equal(d.payroll.thisMonth.employeesCount, 0);
+      assert.equal(d.payroll.payslips.published, 0);
+      assert.equal(d.payroll.payslips.pending, ALL_EMPLOYEES.length);
+      assert.equal(d.payroll.totals, null, "nothing uploaded to sum");
+      assert.deepEqual(d.payroll.history.find((h: { year: number; month: number }) => h.year === curYear && h.month === curMonth), {
+        year: curYear, month: curMonth, monthName: MONTHS[curMonth - 1], uploaded: false, employeesCount: 0,
+      });
+    });
+
+    test("this month's upload: who, when, how many, how many skipped, and who still has no pay slip", async () => {
+      const u = await upload(curYear, curMonth, id.fin!, 2, ["EHB-9999", "nobody@test.local"]);
+      await payslip(u.id, id.ali!, curYear, curMonth);
+      await payslip(u.id, id.bob!, curYear, curMonth);
+
+      const d = (await get("hr")).data;
+      assert.equal(d.payroll.thisMonth.uploaded, true);
+      assert.equal(d.payroll.thisMonth.uploadedBy, "Bilal Ahmed");
+      assert.ok(d.payroll.thisMonth.uploadedAt);
+      assert.equal(d.payroll.thisMonth.employeesCount, 2);
+      assert.equal(d.payroll.thisMonth.skippedCount, 2);
+
+      assert.equal(d.payroll.payslips.published, 2);
+      assert.equal(d.payroll.payslips.pending, ALL_EMPLOYEES.length - 2);
+      assert.ok(!d.payroll.payslips.missing.some((e: { fullName: string }) => e.fullName === "Ali Raza"));
+      assert.ok(d.payroll.payslips.missing.some((e: { fullName: string }) => e.fullName === "Bilal Ahmed"), "has a pay slip's employee, but Finance itself has none yet");
+      assert.deepEqual(Object.keys(d.payroll.payslips.missing[0]).sort(), ["fullName", "id"], "names (and id for linking) only, never an amount");
+    });
+
+    test("recent corrections: who, when and by whom, never the reason or an amount", async () => {
+      const u = await upload(curYear, curMonth, id.fin!, 1);
+      const slip = await payslip(u.id, id.ali!, curYear, curMonth);
+      await revision(slip.id, id.hr!, new Date());
+      await revision(slip.id, id.hr!, new Date(Date.now() - 31 * 86_400_000)); // outside the 30-day window
+
+      const d = (await get("fin")).data;
+      assert.equal(d.payroll.corrections.length, 1);
+      const c = d.payroll.corrections[0];
+      assert.equal(c.employee, "Ali Raza");
+      assert.equal(c.correctedBy, "Ayesha Siddiqui");
+      assert.equal(c.year, curYear);
+      assert.equal(c.month, curMonth);
+      assert.ok(c.date);
+      assert.deepEqual(Object.keys(c).sort(), ["correctedBy", "date", "employee", "id", "month", "monthName", "year"], "no reason, no before/after amount");
+    });
+
+    test("upload history for the last 6 months", async () => {
+      await upload(curYear, curMonth, id.fin!, 5);
+      const d = (await get("fin")).data;
+      assert.equal(d.payroll.history.length, 6);
+      const thisOne = d.payroll.history.find((h: { year: number; month: number }) => h.year === curYear && h.month === curMonth);
+      assert.deepEqual(thisOne, { year: curYear, month: curMonth, monthName: MONTHS[curMonth - 1], uploaded: true, employeesCount: 5 });
+      assert.ok(d.payroll.history.some((h: { uploaded: boolean }) => !h.uploaded), "an earlier, never-uploaded month is in the same list");
+    });
+
+    test("the monthly total is summed from the stored gross/net columns, shown to Finance and Management only", async () => {
+      const u = await upload(curYear, curMonth, id.fin!, 2);
+      await payslip(u.id, id.ali!, curYear, curMonth, 50000, 45000);
+      await payslip(u.id, id.bob!, curYear, curMonth, 30000, 27000);
+
+      assert.deepEqual((await get("fin")).data.payroll.totals, { grossTotal: 80000, netTotal: 72000 });
+      assert.deepEqual((await get("ceo")).data.payroll.totals, { grossTotal: 80000, netTotal: 72000 });
+      assert.equal("totals" in (await get("hr")).data.payroll, false, "HR does not get this figure at all, not even null");
+    });
   });
 });
