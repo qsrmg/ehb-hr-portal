@@ -80,6 +80,8 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
     await prisma.department.update({ where: { id: eng.id }, data: { hodId: id.hamza } });
     await prisma.department.update({ where: { id: mgmt.id }, data: { hodId: id.ceo } });
     travel = (await prisma.expenseCategory.create({ data: { name: "Local travel" } })).id;
+    // This suite is about who may act on the paid step, not which dates payment is allowed on.
+    await prisma.setting.create({ data: { key: "expense.payoutDates", value: "" } });
 
     api = await startServer();
     for (const key of Object.keys(id)) token[key] = await api.login(`${key}@test.local`);

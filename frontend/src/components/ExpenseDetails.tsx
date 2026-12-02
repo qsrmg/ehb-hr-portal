@@ -77,7 +77,7 @@ function LineAdjust({ requestId, line, onChanged }: { requestId: number; line: E
   );
 }
 
-function MarkPaid({ requestId, onChanged }: { requestId: number; onChanged: () => void }) {
+function MarkPaid({ requestId, isTravelSettlement, onChanged }: { requestId: number; isTravelSettlement: boolean; onChanged: () => void }) {
   const [form, setForm] = useState({ paidOn: todayYmd(), method: "BANK_TRANSFER", reference: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +98,12 @@ function MarkPaid({ requestId, onChanged }: { requestId: number; onChanged: () =
     <Card title="Mark as paid (Finance)">
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-4">
         {error && <div className="sm:col-span-4"><Alert>{error}</Alert></div>}
-        <Field label="Payment date"><Input type="date" required max={todayYmd()} value={form.paidOn} onChange={(e) => setForm({ ...form, paidOn: e.target.value })} /></Field>
+        <Field
+          label="Payment date"
+          hint={isTravelSettlement ? undefined : "Expense claims are paid only on the configured payout dates (Expense & travel settings)."}
+        >
+          <Input type="date" required max={todayYmd()} value={form.paidOn} onChange={(e) => setForm({ ...form, paidOn: e.target.value })} />
+        </Field>
         <Field label="Method">
           <Select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
             <option value="BANK_TRANSFER">Bank transfer</option>
@@ -182,7 +187,7 @@ export function ExpenseDetails({ requestId, expense, canAdjust, canMarkPaid, pay
           Recorded by {expense.paid.paidBy} on {fmtDateTime(expense.paid.paidAt)}.
         </Alert>
       )}
-      {canMarkPaid && <MarkPaid requestId={requestId} onChanged={onChanged} />}
+      {canMarkPaid && <MarkPaid requestId={requestId} isTravelSettlement={payAmount !== undefined} onChanged={onChanged} />}
     </div>
   );
 }

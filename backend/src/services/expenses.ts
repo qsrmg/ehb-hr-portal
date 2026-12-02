@@ -46,8 +46,17 @@ export async function expenseRules() {
     managementApprovalAbove: settingNumber(s, "expense.managementApprovalAbove"),
     receiptOptionalBelow: settingNumber(s, "expense.receiptOptionalBelow") ?? 0,
     maxAgeDays: Number(s["expense.maxAgeDays"]),
+    payoutDates: payoutDays(s["expense.payoutDates"]),
   };
 }
+
+/** "15,30" -> [15, 30]; empty -> [] (no restriction). */
+const payoutDays = (setting: string) => setting.split(",").map((d) => Number(d.trim())).filter((d) => d > 0);
+
+/** Expense Claim and Reimbursement Policy §8: reimbursement processed only on configured days of the month
+ * (empty list = no restriction). Travel settlements are not covered by this clause and are never checked. */
+export const isPayoutDate = (paidOn: string, payoutDates: number[]) =>
+  payoutDates.length === 0 || payoutDates.includes(Number(paidOn.slice(8, 10)));
 
 /** Lines in the employee's other open or approved claims, per month, as they count towards limits. */
 async function otherClaimLines(employeeId: number, months: string[], excludeRequestId?: number) {

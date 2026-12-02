@@ -78,6 +78,7 @@ These clauses are left open, unclear or conflicting in the policy itself; each e
 | ☐ | Expense: Management also approves above | — | |
 | ☐ | Expense: no receipt needed below / oldest claimable without a late-claim justification | PKR 500 / 10 days | |
 | ☐ | Expense categories, accounting codes, monthly limits | 8 categories, no codes | |
+| ☐ | Expense: days of the month reimbursement is paid out (not travel settlements) | 15, 30 | |
 | ☐ | Travel: Management also approves above / max advance | — / — | |
 | ☐ | Travel: daily allowance / mileage per km / hotel per night | — / — / — | |
 | ☐ | Travel: settlement due within (days after return) without a late-claim justification | 10 | |

@@ -359,6 +359,9 @@ describe("expense claims", () => {
 
     beforeEach(async () => {
       claimId = (await submit("ali", [line({ amount: 2200 })])).data.id;
+      // Off by default here so these tests can pay on today's date regardless of which day that is;
+      // the payout-dates restriction itself is covered by its own tests below.
+      await setSetting("expense.payoutDates", "");
     });
 
     test("only after approval, only by Finance, with date, method and reference", async () => {
@@ -392,6 +395,31 @@ describe("expense claims", () => {
       assert.equal((await api.call(token.fin!, "GET", "/expenses/claims?view=paid")).data[0].paid.reference, "IBFT-20261104-7781");
       assert.equal((await api.call(token.ali!, "GET", "/expenses/claims")).status, 403);
     });
+
+    test("reimbursement is only paid on a configured payout date (Expense Claim and Reimbursement Policy §8)", async () => {
+      await approve("hamza", claimId);
+      await approve("fin", claimId);
+      await setSetting("expense.payoutDates", "15,30");
+
+      let d = toDate(todayYmd());
+      while (![15, 30].includes(d.getUTCDate())) d = addDays(d, -1);
+      const onPayoutDate = ymd(d);
+      let e = toDate(todayYmd());
+      while ([15, 30].includes(e.getUTCDate())) e = addDays(e, -1);
+      const notPayoutDate = ymd(e);
+
+      const bad = await pay("fin", { ...valid(), paidOn: notPayoutDate });
+      assert.equal(bad.status, 400);
+      assert.match(bad.data.message, /only.*15, 30/);
+      assert.equal((await pay("fin", { ...valid(), paidOn: onPayoutDate })).status, 200);
+    });
+
+    test("an empty payout-dates setting allows any date", async () => {
+      await approve("hamza", claimId);
+      await approve("fin", claimId);
+      await setSetting("expense.payoutDates", "");
+      assert.equal((await pay("fin", valid())).status, 200, "today's date, whatever day it is");
+    });
   });
 
   describe("settings and categories (HR / Finance)", () => {
@@ -399,6 +427,11 @@ describe("expense claims", () => {
       assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.maxPerClaim": "25000" })).status, 200);
       assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.maxPerClaim": "" })).status, 200);
       assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.maxAgeDays": "" })).status, 400, "not optional");
+      assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.payoutDates": "" })).status, 200, "optional, empty = no restriction");
+      assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.payoutDates": "5,20" })).status, 200);
+      assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.payoutDates": "15,45" })).status, 400, "45 is not a day of the month");
+      assert.equal((await api.call(token.fin!, "PUT", "/settings", { "expense.payoutDates": "fifteenth" })).status, 400);
+      await setSetting("expense.payoutDates", "");
       assert.equal((await api.call(token.fin!, "PUT", "/settings", { "attendance.lateAfter": "09:30" })).status, 403);
       assert.equal((await api.call(token.ali!, "PUT", "/settings", { "expense.maxPerClaim": "1" })).status, 403);
       const visible = (await api.call(token.fin!, "GET", "/settings")).data.map((s: { key: string }) => s.key);

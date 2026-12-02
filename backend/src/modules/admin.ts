@@ -83,6 +83,10 @@ adminRouter.put("/settings", requireRole("HR", "FINANCE"), async (req, res) => {
       if (value !== "0" && value !== "1") throw new HttpError(400, `${SETTING_DEFAULTS[key as SettingKey].label}: on or off`);
     } else if (key === "activity.breakWindows") {
       if (!/^\d{2}:\d{2}-\d{2}:\d{2}(,\d{2}:\d{2}-\d{2}:\d{2})*$/.test(value)) throw new HttpError(400, `${SETTING_DEFAULTS[key as SettingKey].label}: use HH:MM-HH:MM, comma-separated`);
+    } else if (key === "expense.payoutDates") {
+      if (!/^\d{1,2}(,\d{1,2})*$/.test(value) || value.split(",").some((d) => Number(d) < 1 || Number(d) > 31)) {
+        throw new HttpError(400, `${SETTING_DEFAULTS[key as SettingKey].label}: use day numbers 1-31, comma-separated`);
+      }
     } else if (isTime ? !/^\d{2}:\d{2}$/.test(value) : !/^\d+(\.\d+)?$/.test(value)) {
       throw new HttpError(400, `${SETTING_DEFAULTS[key as SettingKey].label}: enter ${isTime ? "a time as HH:MM" : "a number"}`);
     }

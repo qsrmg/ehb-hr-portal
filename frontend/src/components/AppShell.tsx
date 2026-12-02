@@ -49,6 +49,7 @@ const NAV: NavGroup[] = [
     title: "HR Admin",
     items: [
       { href: "/admin/employees", label: "Employees", icon: "users", show: any("HR", "MANAGEMENT", "FINANCE", "ADMIN") },
+      { href: "/admin/finance", label: "Finance dashboard", icon: "chart", show: any("FINANCE", "HR", "MANAGEMENT") },
       { href: "/admin/relatives", label: "Relatives", icon: "users", show: any("HR", "MANAGEMENT") },
       { href: "/admin/departments", label: "Departments", icon: "flow", show: any("HR", "HOD") },
       { href: "/admin/attendance", label: "Attendance import", icon: "clock", show: any("HR") },

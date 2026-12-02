@@ -38,6 +38,7 @@ export const SETTING_DEFAULTS = {
   "expense.managementApprovalAbove": { value: "", label: "Claims above this total also need Management/CEO approval (PKR)", optional: true },
   "expense.receiptOptionalBelow": { value: "500", label: "Lines below this amount may have a written explanation instead of a receipt (PKR)" },
   "expense.maxAgeDays": { value: "10", label: "Expenses older than this many days need a late-claim justification (Expense Claim and Reimbursement Policy §7/§13: 10 calendar days)" },
+  "expense.payoutDates": { value: "15,30", label: "Days of the month Expense Claims (not travel settlements) can be marked as paid, comma-separated (Expense Claim and Reimbursement Policy §8: the 15th and 30th); empty = any day", optional: true },
   // Travel: HR or Finance can change these. Empty means "off" / "no limit".
   "travel.managementApprovalAbove": { value: "", label: "Trips with an estimated cost above this also need Management/CEO approval (PKR)", optional: true },
   "travel.maxAdvance": { value: "", label: "Maximum travel advance per trip (PKR)", optional: true },

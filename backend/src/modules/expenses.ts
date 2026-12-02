@@ -7,7 +7,7 @@ import { todayYmd, toDate, ymd } from "../lib/dates.js";
 import { HttpError } from "../middleware/error.js";
 import { currentUser, hasRole, requireAuth, requireRole } from "../middleware/auth.js";
 import { canActOnStep, priorApproverIds, resolveSteps } from "../services/approvals.js";
-import { evaluateExpense, expenseChain, expenseLineSchema, lineApproved, pkr, round2 } from "../services/expenses.js";
+import { evaluateExpense, expenseChain, expenseLineSchema, expenseRules, isPayoutDate, lineApproved, pkr, round2 } from "../services/expenses.js";
 import { KIND_LABELS } from "../services/travel.js";
 import type { ExpenseCategory, Prisma } from "../generated/prisma/client.js";
 
@@ -169,6 +169,12 @@ expensesRouter.post("/claims/:requestId/paid", requireRole("FINANCE"), async (re
   if (claim.paidAt) throw new HttpError(400, "This claim is already marked as paid");
   if (request.employeeId === user.id) throw new HttpError(403, "You cannot mark your own claim as paid");
   if (parsed.data.paidOn > todayYmd()) throw new HttpError(400, "The payment date cannot be in the future");
+  if (!claim.travel) {
+    const rules = await expenseRules();
+    if (!isPayoutDate(parsed.data.paidOn, rules.payoutDates)) {
+      throw new HttpError(400, `Expense claims can only be paid on these days of the month: ${rules.payoutDates.join(", ")}. Choose one of those dates, or ask HR/Finance to change the payout dates setting.`);
+    }
+  }
 
   // A travel settlement pays the approved total minus the advance already paid.
   const advance = claim.travel?.advancePaidAt ? Number(claim.travel.advanceRequested) : 0;

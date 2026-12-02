@@ -324,3 +324,11 @@ export function pendingForUserWhere(user: AuthUser): Prisma.RequestStepWhereInpu
     NOT: { excludePriorApprovers: true, request: { steps: { some: { actedById: user.id, status: "APPROVED" } } } },
   };
 }
+
+/** Every step currently waiting on a role-pool approver of this role, across every request type — a
+ * role-wide "is this queue non-empty" count, not "my" queue (so none of pendingForUserWhere's per-user
+ * exclusions apply). A step that already fell back to a different role no longer carries this role, so it
+ * correctly drops out once it is no longer that role's action. */
+export function pendingForRoleWhere(role: Role): Prisma.RequestStepWhereInput {
+  return { status: "PENDING", approverId: null, approverRole: role, request: { status: "PENDING" } };
+}
