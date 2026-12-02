@@ -51,7 +51,7 @@ export function DashboardPreview() {
             <div className="mb-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="flex gap-1"><i className="h-2 w-2 rounded-full bg-slate-300" /><i className="h-2 w-2 rounded-full bg-slate-300" /><i className="h-2 w-2 rounded-full bg-slate-300" /></span>
-                <span className="ml-1 text-sm font-bold">EHB HR Portal</span>
+                <span className="ml-1 text-sm font-bold">EHB HRMS</span>
               </div>
               <span className="rounded-full bg-sun px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-950">Demo Preview</span>
             </div>

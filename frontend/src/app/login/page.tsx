@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Clock, Eye, EyeOff, Info, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Check } from "lucide-react";
@@ -136,9 +137,8 @@ export default function LoginPage() {
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-5 sm:px-10 lg:px-14">
         {/* Shared top bar: logo (always first, mobile and desktop) and a way back to the landing page. */}
         <div className="anim-fade-up flex items-center justify-between gap-4 py-6 lg:py-10">
-          <Link href="/" aria-label="EHB HR Self-Service Portal home" className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a local SVG, no chip/card */}
-            <img src="/brand/ehb-hr-logo.svg" alt="EHB HR Self-Service Portal" className="h-auto w-40 sm:w-[220px]" />
+          <Link href="/" aria-label="EHB HRMS home" className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+            <Image src="/brand/ehb-hrms-logo-full.png" alt="EHB HRMS" width={1952} height={485} className="h-auto w-40 sm:w-[220px]" priority />
           </Link>
           <Link href="/" className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold text-slate-600 transition-colors hover:text-ink-950 focus-visible:outline-2 focus-visible:outline-primary">
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" /> Back to home
@@ -156,7 +156,6 @@ export default function LoginPage() {
               <OrbitScene3D
                 nodes={ORBIT_NODES}
                 hubTitle="EHB"
-                hubSubtitle="HR WORKSPACE"
                 className="h-[clamp(300px,31vw,480px)] w-full"
               />
             </div>

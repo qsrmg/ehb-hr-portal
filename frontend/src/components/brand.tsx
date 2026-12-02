@@ -1,27 +1,60 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useState } from "react";
 
-/** The EHB logo on its white tile: public/ehb-logo.png, or a lettered placeholder until that file exists. */
-export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+// EHB HRMS lockup (icon + wordmark) is 1893x484; the icon alone is a 512x512 square. Both PNGs are made
+// for a light background (the "EHB" letters are black) — never place either on a dark background. The one
+// place in this app that still needs a logo on a dark surface is the 3D orbit hub (login page and the
+// dashboard header banner), which keeps using the old /ehb-logo.png and /ehb-hub-logo.svg untouched; see
+// README.md / DECISIONS.md for why.
+const LOCKUP_RATIO = 1893 / 484;
+const LOCKUP_HEIGHT = { sm: 32, md: 48, lg: 64 } as const;
+const ICON_SIZE = { sm: 28, md: 36, lg: 48 } as const;
+
+/** The EHB HRMS logo: the icon+wordmark lockup by default, or just the icon when `iconOnly` (tight spaces,
+ * e.g. the mobile top bar). Falls back to a lettered placeholder if the asset is ever missing. */
+export function Logo({ size = "md", iconOnly = false }: { size?: "sm" | "md" | "lg"; iconOnly?: boolean }) {
   const [missing, setMissing] = useState(false);
-  const img = useRef<HTMLImageElement>(null);
-  // An image that failed before hydration never fires onError, so check once after mounting.
-  useEffect(() => {
-    const el = img.current;
-    if (el && el.complete && el.naturalWidth === 0) setMissing(true);
-  }, []);
-  const box = { sm: "h-10 w-[84px] py-1", md: "h-12 w-[104px] py-1.5", lg: "h-16 w-[140px] py-2" }[size];
-  return (
-    <span className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white px-2 ${box}`}>
-      {missing ? (
-        <span className="font-display text-lg font-extrabold leading-none tracking-tight text-ink-950" aria-label="EHB">
+
+  if (missing) {
+    const h = iconOnly ? ICON_SIZE[size] : LOCKUP_HEIGHT[size];
+    return (
+      <span
+        className="inline-flex shrink-0 items-center justify-center rounded-lg bg-white px-2"
+        style={{ height: h, width: iconOnly ? h : Math.round(h * LOCKUP_RATIO) }}
+        aria-label="EHB HRMS"
+      >
+        <span className="font-display text-lg font-extrabold leading-none tracking-tight text-ink-950">
           E<span className="text-sun">H</span>B
         </span>
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img ref={img} src="/ehb-logo.png" alt="EHB" className="max-h-full max-w-full object-contain" onError={() => setMissing(true)} />
-      )}
-    </span>
+      </span>
+    );
+  }
+
+  if (iconOnly) {
+    const px = ICON_SIZE[size];
+    return (
+      <Image
+        src="/brand/ehb-hrms-icon-512.png"
+        alt="EHB HRMS"
+        width={px}
+        height={px}
+        className="shrink-0 object-contain"
+        onError={() => setMissing(true)}
+      />
+    );
+  }
+
+  const h = LOCKUP_HEIGHT[size];
+  return (
+    <Image
+      src="/brand/ehb-hrms-logo-lockup.png"
+      alt="EHB HRMS"
+      width={Math.round(h * LOCKUP_RATIO)}
+      height={h}
+      className="shrink-0 object-contain"
+      onError={() => setMissing(true)}
+    />
   );
 }

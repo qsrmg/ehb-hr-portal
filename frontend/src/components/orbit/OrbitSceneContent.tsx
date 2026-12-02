@@ -162,19 +162,22 @@ function Pedestal({ y, scale }: { y: number; scale: number }) {
 }
 
 /** The central hub: a rounded square with an actual blue gradient face (#3b82f6 to #1e40af) and a soft top
- * gloss highlight, the real EHB logo on a small white plate (falling back to plain "EHB" text with zero
- * console errors if the image hasn't loaded or fails), the "HR WORKSPACE" subtitle always fully clear of
- * every card, a soft shadow underneath, a slow float and a gentle ±6° yaw sway (not a full spin). High
- * RoundedBox smoothness throughout so corners read as smooth, not faceted. In `minimal` mode (the dashboard
- * header only) all of that box chrome — face, gloss, glow backdrop, plate and subtitle — is dropped, and
- * only the logo image itself floats in its place, sized so its larger dimension matches the old box's edge
- * length; the float/sway animation and the soft shadow underneath stay. */
+ * gloss highlight, the EHB HRMS icon (ehb-hrms-icon-512.png — already a self-contained rounded badge) on a
+ * small white plate for clean contrast against the face (falling back to plain "EHB" text with zero console
+ * errors if the image hasn't loaded or fails), a soft shadow underneath, a slow float and a gentle ±6° yaw
+ * sway (not a full spin). High RoundedBox smoothness throughout so corners read as smooth, not faceted. In
+ * `minimal` mode (the dashboard header only) all of that box chrome — face, gloss, glow backdrop and plate —
+ * is dropped, and only the icon itself floats in its place (it is already a complete badge, so it needs no
+ * plate of its own there); the float/sway animation and the soft shadow underneath stay. The `subtitle` prop
+ * still exists (dark-theme fallback use, see OrbitFallbackDark) but neither live caller passes one any more
+ * — the single icon badge reads cleanly on its own, with no caption competing for room. */
 function Hub({ title, subtitle, compact, minimal }: { title: string; subtitle?: string; compact?: boolean; minimal?: boolean }) {
   const group = useRef<THREE.Group>(null);
   const size = compact ? 0.64 : 0.82;
-  // The header's logo is an SVG wordmark with thin text strokes — rasterised at 512px (vs. the sign-in hub's
-  // 256px) so it stays sharp at the size it's actually displayed at.
-  const logo = useLogoTexture(minimal ? "/ehb-hub-logo.svg" : "/ehb-logo.png", minimal ? 512 : 256);
+  // ehb-hrms-icon-512.png is already a 512px raster (not an SVG to rasterise at an arbitrary size), so
+  // maxSide 512 in both modes keeps the texture at the source's own resolution — no downscaling blur, and
+  // both modes share one cached texture (useLogoTexture's cache key is src+maxSide).
+  const logo = useLogoTexture("/brand/ehb-hrms-icon-512.png", 512);
   const faceTex = useMemo(() => gradientTexture("hub-face", [["#3b82f6", 0], ["#2563eb", 0.55], ["#1e40af", 1]]), []);
   const glossTex = useMemo(() => gradientTexture("hub-gloss", [["rgba(255,255,255,0.45)", 0], ["rgba(255,255,255,0)", 1]], false), []);
   const titleMap = useMemo(() => textTexture(title, "#ffffff", { widthPx: 240, heightPx: 96, fontPx: 58, weight: 800 }), [title]);
@@ -188,15 +191,15 @@ function Hub({ title, subtitle, compact, minimal }: { title: string; subtitle?: 
   });
 
   if (minimal) {
-    // Fit the image within a size x size box without stretching it: whichever side is longer becomes `size`.
-    const logoW = logo && logo.aspect < 1 ? size * logo.aspect : size;
-    const logoH = logo && logo.aspect < 1 ? size : size / (logo?.aspect ?? 1);
+    // The icon is square and already a complete badge (its own rounded corners, gradient and shadow), so
+    // it floats directly at a size that reads clearly without crowding the orbit cards around it.
+    const iconSize = size * 0.62;
     return (
       <group ref={group}>
         <SoftShadow y={-size * 0.62} scale={size * 0.55} opacity={0.2} />
         {logo ? (
           <mesh renderOrder={ORDER.hub}>
-            <planeGeometry args={[logoW, logoH]} />
+            <planeGeometry args={[iconSize, iconSize]} />
             <meshBasicMaterial map={logo.texture} transparent toneMapped={false} />
           </mesh>
         ) : (
@@ -209,8 +212,11 @@ function Hub({ title, subtitle, compact, minimal }: { title: string; subtitle?: 
     );
   }
 
-  const plateW = size * 0.62;
-  const plateH = logo ? plateW / logo.aspect : size * 0.32;
+  // The icon badge, centred on the face: a thin white tile behind it for clean contrast against the blue
+  // gradient face (the icon itself is also opaque/self-contained, but sits proud of the face more clearly
+  // with this sliver of white framing it, the same role the old logo's white plate played).
+  const iconSize = size * 0.6;
+  const plate = iconSize * 1.15;
 
   return (
     <group ref={group}>
@@ -229,11 +235,11 @@ function Hub({ title, subtitle, compact, minimal }: { title: string; subtitle?: 
       </mesh>
       {logo ? (
         <>
-          <RoundedBox args={[plateW * 1.22, plateH * 1.7, size * 0.04]} radius={plateH * 0.28} smoothness={6} position={[0, size * 0.16, size * 0.12]} renderOrder={ORDER.hub}>
+          <RoundedBox args={[plate, plate, size * 0.04]} radius={plate * 0.22} smoothness={6} position={[0, 0, size * 0.12]} renderOrder={ORDER.hub}>
             <meshBasicMaterial color="#ffffff" toneMapped={false} />
           </RoundedBox>
-          <mesh position={[0, size * 0.16, size * 0.15]} renderOrder={ORDER.hub}>
-            <planeGeometry args={[plateW, plateH]} />
+          <mesh position={[0, 0, size * 0.15]} renderOrder={ORDER.hub}>
+            <planeGeometry args={[iconSize, iconSize]} />
             <meshBasicMaterial map={logo.texture} transparent toneMapped={false} />
           </mesh>
         </>

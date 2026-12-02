@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button className="rounded-md p-1.5 text-dim hover:bg-gray-100" onClick={() => setOpen(true)} aria-label="Open menu">
             <Icon name="menu" />
           </button>
-          <Link href="/dashboard" aria-label="Dashboard"><Logo size="sm" /></Link>
+          <Link href="/dashboard" aria-label="Dashboard"><Logo size="sm" iconOnly /></Link>
           <div className="flex-1" />
           <Link href="/notifications" className="relative rounded-md p-1.5 text-dim hover:bg-gray-100" aria-label={`Notifications (${unread} unread)`}>
             <Icon name="bell" />

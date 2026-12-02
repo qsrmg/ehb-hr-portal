@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EHB HR Portal",
+  title: "EHB HRMS",
   description: "EHB Technologies HR self-service portal",
 };
 

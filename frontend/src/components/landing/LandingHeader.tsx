@@ -59,7 +59,7 @@ export function LandingHeader() {
       }`}
     >
       <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary" aria-label="EHB HR Self-Service Portal, home">
+        <Link href="/" className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary" aria-label="EHB HRMS, home">
           <Logo />
           <span className="hidden border-l border-slate-200 pl-3 text-sm font-bold leading-tight text-ink-950 sm:block">
             HR Self-Service
