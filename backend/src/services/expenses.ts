@@ -165,8 +165,14 @@ export const FINANCE_STEP: StepSpec = {
 };
 
 /**
- * Line Manager → HOD → Finance. The engine skips the HOD when they are also the line manager.
- * A HOD, or someone with no manager, goes to Management first. Claims above the setting add a Management step.
+ * HR: never the claimant, nor anyone already named on (or who approved) an earlier step. With nobody left
+ * (e.g. HR's own claim and no other HR user), the engine drops the step and the claim goes straight on.
+ */
+export const HR_STEP: StepSpec = { label: "HR", approver: "HR", excludePriorApprovers: true };
+
+/**
+ * Line Manager → HR → Finance. A HOD, or someone with no manager, goes Management → HR → Finance.
+ * Claims above the setting add a Management step before Finance.
  */
 export async function expenseChain(employeeId: number, needsManagement: boolean): Promise<StepSpec[]> {
   const emp = await prisma.employee.findUniqueOrThrow({
@@ -175,12 +181,16 @@ export async function expenseChain(employeeId: number, needsManagement: boolean)
   });
   const finance = FINANCE_STEP;
   const management: StepSpec = { label: "Management", approver: "MANAGEMENT" };
-  if (!emp.managerId || emp.department?.hodId === employeeId) return [management, finance];
+  if (!emp.managerId || emp.department?.hodId === employeeId) return [management, HR_STEP, finance];
   const managerIsManagement = emp.manager?.roles.includes("MANAGEMENT") ?? false;
   return [
     { label: "Line Manager", approver: "LINE_MANAGER" },
-    { label: "Head of Department", approver: "HOD" },
+    HR_STEP,
     ...(needsManagement && !managerIsManagement ? [management] : []),
     finance,
   ];
 }
+
+/** Human-readable claim number, e.g. EHB/FIN/CLM/2026/0042 (year submitted, request id). */
+export const claimNumber = (requestId: number, submittedAt: Date) =>
+  `EHB/FIN/CLM/${submittedAt.getUTCFullYear()}/${String(requestId).padStart(4, "0")}`;

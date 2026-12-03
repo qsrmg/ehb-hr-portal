@@ -86,6 +86,15 @@ These clauses are left open, unclear or conflicting in the policy itself; each e
 | ☐ | Loan/advance: max % of monthly salary / repayment months | 50% / 2-4 | |
 | ☐ | Loan/advance: HR step before Finance / Line Manager on every request | Off / On | |
 
+**Expense Claim approval chain and claim number**
+
+Decided: an Expense Claim goes **Line Manager → HR → (Management, only above `expense.managementApprovalAbove`) → Finance**; a Head of Department's own claim, or a claimant with no Line Manager, goes **Management → HR → Finance**. The Head of Department step is removed. The HR step excludes the claimant and anyone named on an earlier step; if that leaves no HR user, the step is left out (`backend/src/services/expenses.ts`, `expenseChain`/`HR_STEP`). Claims already waiting at, or still due to reach, a Head of Department step are moved over at backend start (`moveExpenseClaimsOffHodStep`, `backend/src/modules/expenses.ts`): the step becomes HR in place, or is removed if no HR user can take it. Travel requests and travel settlements keep their own chains, unchanged. The claim number is `EHB/FIN/CLM/{year submitted}/{request id, 4 digits}`, derived, not stored (no migration): unique, but not consecutive, because request numbers are shared by every request type. Finance is notified when a claim is fully approved and ready to pay; the employee's *My requests* list shows **Paid** once Finance records the payment.
+
+| Setting | Controls | Default | Decide |
+|---|---|---|---|
+| HR step after a Management step taken by an HR user | When the only HR user who could take the HR step has already approved the Management step before it (a HOD's own claim, or a claimant with no Line Manager), the approval engine's general "never stuck" rule lets them act on the HR step too, rather than leave the claim with nobody to approve it. Finance still excludes them. | Allowed, so the claim is not stuck | HR/Management — or give a second person the HR role |
+| Payroll by month: who is "missing" a pay slip in a past month | The same rule as this month's (the "missing a pay slip" item at the top of this file): employees **currently** active who had joined by the end of that month. Someone who has since left is not counted as missing for an earlier month; a department is the employee's current one, since pay slips do not store a department | Current status and department | HR/Finance |
+
 **Loan / Salary Advance Policy (effective 5 October 2026)**
 
 Supersedes the earlier assumption that EHB does not offer employee loans (an out-of-scope note from an earlier read-only policy audit, never itself a decision recorded here — there was nothing to revert). Reuses the generic approval engine, notify/audit, and the exit settlement pre-fill pattern already used for travel advances.

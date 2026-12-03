@@ -2,8 +2,10 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
 import { startQueue, stopQueue } from "./jobs/queue.js";
+import { moveExpenseClaimsOffHodStep } from "./modules/expenses.js";
 
 await startQueue();
+await moveExpenseClaimsOffHodStep();
 
 const server = app.listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT}`);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
 import { addDays, toDate, todayYmd, ymd } from "../src/lib/dates.js";
+import { moveExpenseClaimsOffHodStep } from "../src/modules/expenses.js";
 import { PASSWORD, resetDatabase, startServer, useMemoryTransport } from "./helpers.js";
 
 type Line = {
@@ -87,25 +88,71 @@ describe("expense claims", () => {
   });
 
   describe("approval chain", () => {
-    test("Line Manager → HOD → Finance", async () => {
+    test("Line Manager → HR → Finance; the Head of Department is not a step", async () => {
       const { status, data } = await submit("omar", [line()]);
       assert.equal(status, 201, data.message);
-      assert.deepEqual(await chainOf(data.id), ["Line Manager: Zara Khan", "Head of Department: Hamza Malik", "Finance"]);
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Zara Khan", "HR", "Finance"]);
     });
 
-    test("line manager who is also the HOD is asked once (Hamza → Finance)", async () => {
+    test("a line manager who is also the HOD is asked once, as Line Manager", async () => {
       const { data } = await submit("ali", [line()]);
-      assert.deepEqual(await chainOf(data.id), ["Line Manager: Hamza Malik", "Finance"]);
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Hamza Malik", "HR", "Finance"]);
     });
 
-    test("a HOD's own claim goes to Management, then Finance", async () => {
+    test("a HOD's own claim goes Management → HR → Finance", async () => {
       const { data } = await submit("hamza", [line()]);
-      assert.deepEqual(await chainOf(data.id), ["Management", "Finance"]);
+      assert.deepEqual(await chainOf(data.id), ["Management", "HR", "Finance"]);
     });
 
-    test("someone with no manager goes to Management (skipped when they are the only Management user), then Finance", async () => {
+    test("someone with no manager goes to Management (skipped when they are the only Management user), then HR and Finance", async () => {
       const { data } = await submit("ceo", [line()]);
-      assert.deepEqual(await chainOf(data.id), ["Finance"]);
+      assert.deepEqual(await chainOf(data.id), ["HR", "Finance"]);
+    });
+
+    test("HR's own claim: with no other HR user the HR step is dropped and it goes on to Finance", async () => {
+      const { data } = await submit("hr", [line()]);
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Imran Qureshi", "Finance"]);
+      await approve("ceo", data.id);
+      assert.equal((await approve("hr", data.id)).status, 403, "never their own claim");
+    });
+
+    test("the HR step excludes a line manager who also holds HR; HR acts in order, and the employee sees each step", async () => {
+      await prisma.employee.update({ where: { id: id.zara! }, data: { roles: ["EMPLOYEE", "LINE_MANAGER", "HR"] } });
+      try {
+        const { data } = await submit("omar", [line()]);
+        assert.equal((await approve("hr", data.id)).status, 403, "HR cannot skip the Line Manager");
+        assert.equal((await approve("zara", data.id)).status, 200);
+        assert.equal((await approve("zara", data.id)).status, 403, "the line manager cannot also approve as HR");
+        assert.equal((await approve("fin", data.id)).status, 403, "Finance cannot skip HR");
+        const waiting = await prisma.notification.findFirst({ where: { employeeId: id.omar, title: { startsWith: "Approved by Line Manager" } } });
+        assert.match(waiting!.body, /now waiting for HR/);
+        assert.equal((await approve("hr", data.id)).status, 200);
+        assert.equal((await detail(data.id, "omar")).currentStepLabel, "Finance");
+      } finally {
+        await prisma.employee.update({ where: { id: id.zara! }, data: { roles: ["EMPLOYEE", "LINE_MANAGER"] } });
+      }
+    });
+
+    test("HR rejecting ends the claim with a reason the employee is told", async () => {
+      const { data } = await submit("ali", [line()]);
+      await approve("hamza", data.id);
+      assert.equal((await api.call(token.hr!, "POST", `/requests/${data.id}/reject`, { comment: "Not a business expense" })).status, 200);
+      assert.equal((await detail(data.id)).status, "REJECTED");
+      const note = await prisma.notification.findFirst({ where: { employeeId: id.ali, title: { startsWith: "Rejected:" } }, orderBy: { id: "desc" } });
+      assert.match(note!.body, /rejected by HR\. Reason: Not a business expense/);
+      assert.equal((await approve("fin", data.id)).status, 400);
+    });
+
+    test("once fully approved, Finance (not the claimant) is told it is ready to pay", async () => {
+      await prisma.notification.deleteMany({ where: { title: { startsWith: "Ready to pay" } } });
+      const { data } = await submit("ali", [line()]);
+      await approve("hamza", data.id);
+      await approve("hr", data.id);
+      assert.equal(await prisma.notification.count({ where: { title: { startsWith: "Ready to pay" } } }), 0, "not before Finance approves");
+      await approve("fin", data.id);
+      const notes = await prisma.notification.findMany({ where: { title: { startsWith: "Ready to pay" } } });
+      assert.deepEqual(notes.map((n) => n.employeeId), [id.fin]);
+      assert.match(notes[0]!.title, new RegExp(`EHB/FIN/CLM/\\d{4}/${String(data.id).padStart(4, "0")}`));
     });
 
     test("the Management threshold is off by default", async () => {
@@ -116,21 +163,98 @@ describe("expense claims", () => {
     test("claims above the threshold get an extra Management step before Finance", async () => {
       await setSetting("expense.managementApprovalAbove", "10000");
       const above = await submit("omar", [line({ amount: 12_000 })]);
-      assert.deepEqual(await chainOf(above.data.id), ["Line Manager: Zara Khan", "Head of Department: Hamza Malik", "Management", "Finance"]);
+      assert.deepEqual(await chainOf(above.data.id), ["Line Manager: Zara Khan", "HR", "Management", "Finance"]);
       const below = await submit("omar", [line({ amount: 9_000, date: daysAgo(3) })]);
-      assert.deepEqual(await chainOf(below.data.id), ["Line Manager: Zara Khan", "Head of Department: Hamza Malik", "Finance"]);
+      assert.deepEqual(await chainOf(below.data.id), ["Line Manager: Zara Khan", "HR", "Finance"]);
     });
 
     test("no double Management step when the line manager is already Management", async () => {
       await setSetting("expense.managementApprovalAbove", "10000");
       const { data } = await submit("usman", [line({ amount: 12_000 })]);
-      assert.deepEqual(await chainOf(data.id), ["Line Manager: Imran Qureshi", "Finance"]);
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Imran Qureshi", "HR", "Finance"]);
     });
 
     test("the live check shows who will approve", async () => {
       const res = await api.call(token.omar!, "POST", "/expenses/check", { lines: [{ ...line(), hasReceipt: true }] } as never);
-      assert.deepEqual(res.data.approvers, ["Line Manager (Zara Khan)", "Head of Department (Hamza Malik)", "Finance"]);
+      assert.deepEqual(res.data.approvers, ["Line Manager (Zara Khan)", "HR", "Finance"]);
       assert.equal(res.data.total, 1200);
+    });
+  });
+
+  describe("claims submitted while the chain still had a Head of Department step", () => {
+    type OldStep = { label: string; approverId?: number; finance?: boolean; status: "APPROVED" | "PENDING" | "WAITING"; actedById?: number };
+    /** Rewrites a claim's steps to the old Line Manager → HOD → Finance shape, as a claim from before the change. */
+    async function oldChain(requestId: number, steps: OldStep[]) {
+      await prisma.requestStep.deleteMany({ where: { requestId } });
+      await prisma.requestStep.createMany({
+        data: steps.map((s, order) => ({
+          requestId, order, label: s.label, approverId: s.approverId ?? null, status: s.status,
+          actedById: s.actedById ?? null, actedAt: s.actedById ? new Date() : null, pendingSince: s.status === "PENDING" ? new Date() : null,
+          ...(s.finance ? { approverRole: "FINANCE" as const, excludePriorApprovers: true, fallbackRole: "MANAGEMENT" as const, fallbackLabel: "Management (in place of Finance)" } : {}),
+        })),
+      });
+      await prisma.request.update({ where: { id: requestId }, data: { currentStep: steps.findIndex((s) => s.status === "PENDING") } });
+    }
+
+    test("one waiting at the HOD step moves to HR in place; HR is asked, the HOD can no longer act; running it again changes nothing", async () => {
+      const { data } = await submit("omar", [line()]);
+      await oldChain(data.id, [
+        { label: "Line Manager", approverId: id.zara!, status: "APPROVED", actedById: id.zara! },
+        { label: "Head of Department", approverId: id.hamza!, status: "PENDING" },
+        { label: "Finance", finance: true, status: "WAITING" },
+      ]);
+      await prisma.notification.deleteMany({ where: { employeeId: id.hr, title: { startsWith: "Approval needed" } } });
+
+      assert.equal(await moveExpenseClaimsOffHodStep(), 1);
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Zara Khan", "HR", "Finance"]);
+      assert.equal((await detail(data.id, "omar")).currentStepLabel, "HR");
+      assert.equal(await prisma.notification.count({ where: { employeeId: id.hr, title: { startsWith: "Approval needed" } } }), 1);
+      assert.equal((await approve("hamza", data.id)).status, 403);
+      assert.equal((await approve("hr", data.id)).status, 200);
+      assert.equal((await detail(data.id, "omar")).currentStepLabel, "Finance");
+      assert.equal(await moveExpenseClaimsOffHodStep(), 0);
+    });
+
+    test("one still at its Line Manager gets HR in place of the HOD for later", async () => {
+      const { data } = await submit("omar", [line()]);
+      await oldChain(data.id, [
+        { label: "Line Manager", approverId: id.zara!, status: "PENDING" },
+        { label: "Head of Department", approverId: id.hamza!, status: "WAITING" },
+        { label: "Finance", finance: true, status: "WAITING" },
+      ]);
+      await moveExpenseClaimsOffHodStep();
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Zara Khan", "HR", "Finance"]);
+      assert.equal((await approve("zara", data.id)).status, 200);
+      assert.equal((await approve("hamza", data.id)).status, 403);
+      assert.equal((await approve("hr", data.id)).status, 200);
+    });
+
+    test("with no HR user who can take it (HR's own claim), the HOD step is removed and the claim moves on to Finance", async () => {
+      const { data } = await submit("hr", [line()]);
+      await oldChain(data.id, [
+        { label: "Line Manager", approverId: id.ceo!, status: "APPROVED", actedById: id.ceo! },
+        { label: "Head of Department", approverId: id.hamza!, status: "PENDING" },
+        { label: "Finance", finance: true, status: "WAITING" },
+      ]);
+      await moveExpenseClaimsOffHodStep();
+      assert.deepEqual(await chainOf(data.id), ["Line Manager: Imran Qureshi", "Finance"]);
+      assert.equal((await detail(data.id, "hr")).currentStepLabel, "Finance");
+      assert.equal((await approve("fin", data.id)).status, 200);
+      assert.equal((await detail(data.id, "hr")).status, "APPROVED");
+    });
+  });
+
+  describe("claim number and list fields", () => {
+    test("claim number EHB/FIN/CLM/{year}/{id}, date, description and expense types in the Finance list and the claim", async () => {
+      const { data } = await submit("ali", [line(), line({ categoryId: cat.meals!, description: "Client lunch", amount: 900 }), line({ amount: 300, noReceiptExplanation: "Rickshaw" })], [0, 1]);
+      const request = await prisma.request.findUniqueOrThrow({ where: { id: data.id } });
+      const expected = `EHB/FIN/CLM/${request.createdAt.getUTCFullYear()}/${String(data.id).padStart(4, "0")}`;
+      const row = (await api.call(token.fin!, "GET", "/expenses/claims?view=all")).data.find((c: { requestId: number }) => c.requestId === data.id);
+      assert.equal(row.claimNumber, expected);
+      assert.equal(row.purpose, "Client visits in Lahore");
+      assert.deepEqual(row.expenseTypes, ["Local travel", "Meals & entertainment"], "distinct, in line order");
+      assert.equal(new Date(row.submittedAt).getTime(), request.createdAt.getTime());
+      assert.equal((await detail(data.id)).expense.claimNumber, expected);
     });
   });
 
@@ -277,16 +401,20 @@ describe("expense claims", () => {
       lineIds = (await detail(claimId)).expense.lines.map((l: { id: number }) => l.id);
     });
 
-    test("not before the claim reaches Finance, and never by the line manager or HOD", async () => {
+    test("not before the claim reaches Finance, and never by the line manager or HR", async () => {
       assert.equal((await adjust("fin", lineIds[0]!, { action: "REDUCE", amount: 2000, reason: "Too high" })).status, 403);
       assert.equal((await adjust("hamza", lineIds[0]!, { action: "REDUCE", amount: 2000, reason: "Too high" })).status, 403);
       await approve("hamza", claimId);
+      assert.equal((await adjust("fin", lineIds[0]!, { action: "REDUCE", amount: 2000, reason: "Too high" })).status, 403, "still with HR");
+      assert.equal((await adjust("hr", lineIds[0]!, { action: "REDUCE", amount: 2000, reason: "Too high" })).status, 403);
+      await approve("hr", claimId);
       assert.equal((await adjust("hamza", lineIds[0]!, { action: "REJECT", reason: "Not allowed" })).status, 403);
       assert.equal((await adjust("ali", lineIds[0]!, { action: "REJECT", reason: "Not allowed" })).status, 403);
     });
 
     test("reduce and reject need a reason; the employee is notified; the approved total follows", async () => {
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       assert.equal((await adjust("fin", lineIds[0]!, { action: "REDUCE", amount: 2500 })).status, 400, "reason required");
       assert.equal((await adjust("fin", lineIds[0]!, { action: "REDUCE", amount: 3000, reason: "x" })).status, 400);
       assert.equal((await adjust("fin", lineIds[0]!, { action: "REDUCE", amount: 3500, reason: "More than claimed" })).status, 400);
@@ -312,6 +440,7 @@ describe("expense claims", () => {
 
     test("a change can be undone before approving", async () => {
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       await adjust("fin", lineIds[1]!, { action: "REJECT", reason: "Not allowed" });
       const reset = await adjust("fin", lineIds[1]!, { action: "RESET" });
       assert.equal(reset.data.totalApproved, 4000);
@@ -319,6 +448,7 @@ describe("expense claims", () => {
 
     test("a claim with every line rejected cannot be approved, only rejected", async () => {
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       for (const l of lineIds) await adjust("fin", l, { action: "REJECT", reason: "Outside policy" });
       const res = await approve("fin", claimId);
       assert.equal(res.status, 400);
@@ -326,7 +456,7 @@ describe("expense claims", () => {
       assert.equal((await api.call(token.fin!, "POST", `/requests/${claimId}/reject`, { comment: "Outside policy" })).status, 200);
     });
 
-    test("line manager and HOD can return the whole claim; resubmitting can keep the receipts", async () => {
+    test("the line manager can return the whole claim; resubmitting can keep the receipts", async () => {
       assert.equal((await api.call(token.hamza!, "POST", `/requests/${claimId}/return`, { comment: "Add the client name" })).status, 200);
       const before = (await detail(claimId)).expense.lines;
       const res = await submit(
@@ -367,6 +497,7 @@ describe("expense claims", () => {
     test("only after approval, only by Finance, with date, method and reference", async () => {
       assert.equal((await pay("fin", valid())).status, 400, "not approved yet");
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       await approve("fin", claimId);
       assert.equal((await pay("ali", valid())).status, 403);
       assert.equal((await pay("hamza", valid())).status, 403);
@@ -385,12 +516,17 @@ describe("expense claims", () => {
       assert.equal((await pay("fin", valid())).status, 400, "already paid");
     });
 
-    test("Finance sees approved claims waiting for payment, then under paid", async () => {
+    test("Finance sees approved claims waiting for payment, then under paid; the employee's own list says Paid", async () => {
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       await approve("fin", claimId);
       const toPay = await api.call(token.fin!, "GET", "/expenses/claims?view=to-pay");
       assert.deepEqual(toPay.data.map((c: { requestId: number }) => c.requestId), [claimId]);
+      const mine = async () => (await api.call(token.ali!, "GET", "/requests/mine")).data.find((r: { id: number }) => r.id === claimId);
+      assert.equal((await mine()).paid, false, "approved, not yet paid");
       await pay("fin", valid());
+      assert.equal((await mine()).paid, true);
+      assert.equal((await mine()).status, "APPROVED");
       assert.equal((await api.call(token.fin!, "GET", "/expenses/claims?view=to-pay")).data.length, 0);
       assert.equal((await api.call(token.fin!, "GET", "/expenses/claims?view=paid")).data[0].paid.reference, "IBFT-20261104-7781");
       assert.equal((await api.call(token.ali!, "GET", "/expenses/claims")).status, 403);
@@ -398,6 +534,7 @@ describe("expense claims", () => {
 
     test("reimbursement is only paid on a configured payout date (Expense Claim and Reimbursement Policy §8)", async () => {
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       await approve("fin", claimId);
       await setSetting("expense.payoutDates", "15,30");
 
@@ -416,6 +553,7 @@ describe("expense claims", () => {
 
     test("an empty payout-dates setting allows any date", async () => {
       await approve("hamza", claimId);
+      await approve("hr", claimId);
       await approve("fin", claimId);
       await setSetting("expense.payoutDates", "");
       assert.equal((await pay("fin", valid())).status, 200, "today's date, whatever day it is");

@@ -271,7 +271,7 @@ export async function actOnRequest(
  *   the step goes to the fallback role (Management), again preferring someone who has not approved yet;
  * - still nobody eligible: an earlier approver may act after all, so the request never gets stuck.
  */
-async function activateStep(
+export async function activateStep(
   tx: Tx,
   requesterId: number,
   step: { id: number; approverRole: Role | null; excludePriorApprovers: boolean; fallbackRole: Role | null; fallbackLabel: string | null },

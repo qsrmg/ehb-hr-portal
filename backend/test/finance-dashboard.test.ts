@@ -225,5 +225,68 @@ describe("Finance dashboard", () => {
       assert.deepEqual((await get("ceo")).data.payroll.totals, { grossTotal: 80000, netTotal: 72000 });
       assert.equal("totals" in (await get("hr")).data.payroll, false, "HR does not get this figure at all, not even null");
     });
+
+    describe("payroll by month", () => {
+      const [py, pm] = curMonth === 1 ? [curYear - 1, 12] : [curYear, curMonth - 1];
+      const month = (who: string, query = `?year=${py}&month=${pm}`) => api.call(token[who]!, "GET", `/finance/payroll${query}`);
+      const slip = (uploadId: number, employeeId: number, year: number, month: number, gross: number, totalDeductions: number) =>
+        prisma.payslip.create({ data: { uploadId, employeeId, year, month, gross, totalDeductions, netPay: gross - totalDeductions } });
+
+      beforeEach(async () => {
+        const prev = await upload(py, pm, id.fin!, 3);
+        await slip(prev.id, id.ali!, py, pm, 50000, 5000);
+        await slip(prev.id, id.bob!, py, pm, 30000, 3000);
+        await slip(prev.id, id.hr!, py, pm, 40000, 4000);
+        const cur = await upload(curYear, curMonth, id.fin!, 1);
+        await slip(cur.id, id.ali!, curYear, curMonth, 99000, 9000);
+        await prisma.auditLog.deleteMany({ where: { entity: "PayrollSummary" } });
+      });
+
+      test("Finance, HR and Management only; a Line Manager or an employee gets 403; a bad month is refused", async () => {
+        for (const who of ["fin", "hr", "ceo"]) assert.equal((await month(who)).status, 200, who);
+        assert.equal((await month("hamza")).status, 403);
+        assert.equal((await month("ali")).status, 403);
+        assert.equal((await month("fin", "?year=2026&month=13")).status, 400);
+      });
+
+      test("Finance and Management: the chosen month's gross, deductions and net, issued vs missing, and per department; the view is audited", async () => {
+        const d = (await month("fin")).data;
+        assert.equal(d.month, pm);
+        assert.deepEqual(d.totals, { gross: 120000, deductions: 12000, net: 108000 }, "the chosen month only, not this month's upload");
+        assert.deepEqual(d.payslips, { issued: 3, missing: ALL_EMPLOYEES.length - 3 });
+        assert.deepEqual(d.departments, [
+          { department: "Engineering", issued: 2, missing: 2, gross: 80000, deductions: 8000, net: 72000 },
+          { department: "Finance", issued: 0, missing: 1, gross: 0, deductions: 0, net: 0 },
+          { department: "Management", issued: 1, missing: 1, gross: 40000, deductions: 4000, net: 36000 },
+        ]);
+        assert.deepEqual(d.months.map((m: { year: number; month: number }) => [m.year, m.month]), [[curYear, curMonth], [py, pm]], "uploaded months, newest first");
+        assert.deepEqual((await month("ceo")).data.totals, d.totals);
+        const audits = await prisma.auditLog.findMany({ where: { entity: "PayrollSummary", action: "VIEW_SENSITIVE" } });
+        assert.deepEqual(audits.map((a) => a.actorId).sort(), [id.fin, id.ceo].sort());
+        assert.equal(audits[0]!.entityId, `${py}-${String(pm).padStart(2, "0")}`);
+      });
+
+      test("HR: counts and department headcount only, never a money figure", async () => {
+        const d = (await month("hr")).data;
+        assert.equal("totals" in d, false);
+        assert.deepEqual(d.payslips, { issued: 3, missing: ALL_EMPLOYEES.length - 3 });
+        for (const row of d.departments) assert.deepEqual(Object.keys(row).sort(), ["department", "issued", "missing"]);
+        assert.ok(!JSON.stringify(d).includes("40000") && !JSON.stringify(d).includes("108000"), "no amount anywhere in the response");
+        assert.equal(await prisma.auditLog.count({ where: { entity: "PayrollSummary" } }), 0, "nothing sensitive was shown");
+      });
+
+      test("defaults to this month", async () => {
+        const d = (await month("fin", "")).data;
+        assert.deepEqual([d.year, d.month], [curYear, curMonth]);
+        assert.deepEqual(d.totals, { gross: 99000, deductions: 9000, net: 90000 });
+      });
+
+      test("salary figures still never reach a Line Manager or another employee", async () => {
+        const slips = (who: string, employeeId: number) => api.call(token[who]!, "GET", `/payroll/payslips?employeeId=${employeeId}`);
+        assert.equal((await slips("hamza", id.ali!)).status, 403, "the Line Manager");
+        assert.equal((await slips("bob", id.ali!)).status, 403, "a colleague");
+        assert.equal((await slips("ali", id.ali!)).status, 200, "their own");
+      });
+    });
   });
 });

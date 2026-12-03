@@ -17,7 +17,8 @@ import {
 import { deductLeave, evaluateLeave, flagForSalaryDeduction } from "../services/leave.js";
 import { computeStatus, getAttendanceRules, holidayMap, monthlyAttendance } from "../services/attendance.js";
 import { letterPdf } from "../services/pdf.js";
-import { evaluateExpense, expenseChain, expenseClaimSchema, lineApproved, pkr, round2 } from "../services/expenses.js";
+import { claimNumber, evaluateExpense, expenseChain, expenseClaimSchema, lineApproved, pkr, round2 } from "../services/expenses.js";
+import { notifyClaimReadyToPay } from "./expenses.js";
 import { evaluateLoan, instalmentSchedule, loanChain, loanRules, outstandingBalance, outstandingLoanWarning } from "../services/loans.js";
 import { evaluateTraining, trainingChain, trainingRules, trainingSchema, TRAINING_TYPE_LABELS } from "../services/training.js";
 import {
@@ -764,6 +765,7 @@ for (const action of ["approve", "reject", "return"] as const) {
         select: { type: true, status: true, employeeId: true, exitCase: { select: { id: true } }, leaveRequest: { select: { days: true, noDocumentAdjusted: true } } },
       });
       if (r?.type === "TRAVEL" && r.status === "APPROVED") await travelApproved(id);
+      if (r?.type === "EXPENSE" && r.status === "APPROVED") await notifyClaimReadyToPay(id);
       if (r?.type === "ASSET_REQUEST" && r.status === "APPROVED") await assetRequestApproved(id);
       if (r?.type === "RESIGNATION" && r.status === "APPROVED" && r.exitCase) await exitCaseOpened(r.exitCase.id);
       // Leave & Attendance Policy §16: flagged for Finance once the adjustment is actually approved, not at submission.
@@ -789,6 +791,7 @@ requestsRouter.post("/:id/cancel", async (req, res) => {
 const listInclude = {
   employee: { select: { id: true, fullName: true, code: true, department: { select: { name: true } } } },
   steps: { orderBy: { order: "asc" }, select: { order: true, label: true, status: true } },
+  expenseClaim: { select: { paidAt: true } },
 } satisfies Prisma.RequestInclude;
 
 const summarize = (r: Prisma.RequestGetPayload<{ include: typeof listInclude }>) => ({
@@ -801,6 +804,8 @@ const summarize = (r: Prisma.RequestGetPayload<{ include: typeof listInclude }>)
   updatedAt: r.updatedAt,
   employee: { id: r.employee.id, fullName: r.employee.fullName, code: r.employee.code, department: r.employee.department?.name ?? null },
   currentStepLabel: r.status === "PENDING" ? r.steps.find((s) => s.order === r.currentStep)?.label ?? null : null,
+  // Expense Claims only: travel settlements keep their own wording.
+  paid: r.type === "EXPENSE" && !!r.expenseClaim?.paidAt,
 });
 
 requestsRouter.get("/mine", async (req, res) => {
@@ -1108,6 +1113,7 @@ requestsRouter.get("/:id", async (req, res) => {
     letterAvailable: r.type === "LETTER" && r.status === "APPROVED" && (r.employeeId === user.id || hasRole(user, "HR")),
     expense: r.expenseClaim
       ? {
+          claimNumber: r.type === "EXPENSE" ? claimNumber(r.id, r.createdAt) : null,
           purpose: r.expenseClaim.purpose,
           totalClaimed: Number(r.expenseClaim.totalClaimed),
           totalApproved: round2(r.expenseClaim.lines.reduce((s, l) => s + lineApproved(l), 0)),

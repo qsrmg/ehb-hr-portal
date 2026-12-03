@@ -6,8 +6,8 @@ import { notify } from "../lib/notify.js";
 import { todayYmd, toDate, ymd } from "../lib/dates.js";
 import { HttpError } from "../middleware/error.js";
 import { currentUser, hasRole, requireAuth, requireRole } from "../middleware/auth.js";
-import { canActOnStep, priorApproverIds, resolveSteps } from "../services/approvals.js";
-import { evaluateExpense, expenseChain, expenseLineSchema, expenseRules, isPayoutDate, lineApproved, pkr, round2 } from "../services/expenses.js";
+import { activateStep, canActOnStep, notifyCurrentApprovers, priorApproverIds, resolveSteps } from "../services/approvals.js";
+import { claimNumber, evaluateExpense, expenseChain, HR_STEP, expenseLineSchema, expenseRules, isPayoutDate, lineApproved, pkr, round2 } from "../services/expenses.js";
 import { KIND_LABELS } from "../services/travel.js";
 import type { ExpenseCategory, Prisma } from "../generated/prisma/client.js";
 
@@ -193,6 +193,66 @@ expensesRouter.post("/claims/:requestId/paid", requireRole("FINANCE"), async (re
   res.json({ ok: true });
 });
 
+/** A fully approved Expense Claim: Finance (never the claimant) is told it is waiting for payment. */
+export async function notifyClaimReadyToPay(requestId: number) {
+  const r = await prisma.request.findUniqueOrThrow({ where: { id: requestId }, select: { employeeId: true, createdAt: true, employee: { select: { fullName: true } } } });
+  const finance = await prisma.employee.findMany({ where: { roles: { has: "FINANCE" }, status: "ACTIVE", id: { not: r.employeeId } }, select: { id: true } });
+  const no = claimNumber(requestId, r.createdAt);
+  await notify(
+    finance.map((f) => f.id),
+    `Ready to pay: expense claim ${no}`,
+    `${r.employee.fullName}'s expense claim ${no} has been fully approved and is waiting for payment.`,
+    `/requests/${requestId}`,
+  );
+}
+
+/**
+ * Claims submitted while the chain still had a Head of Department step: that step (waiting or current)
+ * becomes the HR step in place, so no claim is left with an approver the chain no longer has. If no HR user
+ * can take it (only the claimant, or only people named on or who approved an earlier step), the step is
+ * removed and the claim moves on, as a new claim would. Idempotent; runs at server start.
+ */
+export async function moveExpenseClaimsOffHodStep() {
+  const stale = await prisma.requestStep.findMany({
+    where: { label: "Head of Department", status: { in: ["PENDING", "WAITING"] }, request: { type: "EXPENSE", status: "PENDING" } },
+    select: { id: true, requestId: true },
+  });
+  const hrIds = (await prisma.employee.findMany({ where: { roles: { has: "HR" }, status: "ACTIVE" }, select: { id: true } })).map((e) => e.id);
+  const nowPending: number[] = [];
+  for (const { id: stepId, requestId } of stale) {
+    const activated = await prisma.$transaction(async (tx) => {
+      const request = await tx.request.findUniqueOrThrow({ where: { id: requestId }, include: { steps: { orderBy: { order: "asc" } } } });
+      const step = request.steps.find((s) => s.id === stepId)!;
+      const earlier = request.steps.filter((s) => s.order < step.order);
+      const taken = earlier.flatMap((s) => [s.approverId, s.status === "APPROVED" ? s.actedById : null]);
+      const eligible = hrIds.filter((hrId) => hrId !== request.employeeId && !taken.includes(hrId));
+      const wasPending = step.status === "PENDING";
+      if (eligible.length) {
+        await tx.requestStep.update({
+          where: { id: step.id },
+          data: {
+            label: HR_STEP.label, approverId: null, approverRole: "HR", excludePriorApprovers: true, fallbackRole: null, fallbackLabel: null,
+            ...(wasPending ? { pendingSince: new Date(), lastReminderAt: null } : {}),
+          },
+        });
+        return wasPending;
+      }
+      await tx.requestStep.delete({ where: { id: step.id } });
+      const later = request.steps.filter((s) => s.order > step.order);
+      for (const s of later) await tx.requestStep.update({ where: { id: s.id }, data: { order: s.order - 1 } });
+      if (!wasPending) return false;
+      // The old chain always ends with Finance, so a step always follows; it takes over at the same position.
+      const prior = earlier.filter((s) => s.status === "APPROVED" && s.actedById != null).map((s) => s.actedById!);
+      await activateStep(tx, request.employeeId, later[0]!, prior, new Date());
+      return true;
+    });
+    await audit(null, "UPDATE", "RequestStep", stepId, { requestId, change: "Head of Department step removed from the Expense Claim chain (now Line Manager, HR, Finance)" });
+    if (activated) nowPending.push(requestId);
+  }
+  for (const requestId of nowPending) await notifyCurrentApprovers(requestId);
+  return stale.length;
+}
+
 // ---------- Claim lists for Finance / HR / Management ----------
 
 expensesRouter.get("/claims", requireRole("FINANCE", "HR", "MANAGEMENT"), async (req, res) => {
@@ -205,7 +265,7 @@ expensesRouter.get("/claims", requireRole("FINANCE", "HR", "MANAGEMENT"), async 
   const rows = await prisma.expenseClaim.findMany({
     where: { ...where, travelId: null, request: { ...(where.request as object), type: "EXPENSE" } },
     include: {
-      lines: true,
+      lines: { orderBy: { order: "asc" }, include: { category: { select: { name: true } } } },
       paidBy: { select: { fullName: true } },
       request: { select: { id: true, status: true, createdAt: true, updatedAt: true, employee: { select: { fullName: true, code: true, department: { select: { name: true } } } } } },
     },
@@ -214,9 +274,12 @@ expensesRouter.get("/claims", requireRole("FINANCE", "HR", "MANAGEMENT"), async 
   });
   res.json(rows.map((c) => ({
     requestId: c.request.id,
+    claimNumber: claimNumber(c.request.id, c.request.createdAt),
     status: c.request.status,
     employee: { fullName: c.request.employee.fullName, code: c.request.employee.code, department: c.request.employee.department?.name ?? null },
     purpose: c.purpose,
+    // Distinct expense types, in line order.
+    expenseTypes: [...new Set(c.lines.flatMap((l) => (l.category ? [l.category.name] : [])))],
     items: c.lines.length,
     totalClaimed: Number(c.totalClaimed),
     totalApproved: round2(c.lines.reduce((s, l) => s + lineApproved(l), 0)),

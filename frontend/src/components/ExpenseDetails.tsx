@@ -6,6 +6,7 @@ import { download, post } from "@/lib/api";
 import { fmtDate, fmtDateTime, fmtMoney, todayYmd } from "@/lib/format";
 
 export type ExpenseDetail = {
+  claimNumber?: string | null;
   purpose: string;
   totalClaimed: number;
   totalApproved: number;

@@ -290,7 +290,9 @@ export default function RequestDetailPage() {
             </dl>
             {r.expense && r.type === "EXPENSE" && (
               <div className="mt-4 grid gap-4 border-t border-slate-100 pt-3 sm:grid-cols-2">
-                <div className="sm:col-span-2"><Info label="Purpose" value={r.expense.purpose} /></div>
+                {r.expense.claimNumber && <Info label="Claim number" value={r.expense.claimNumber} />}
+                <Info label="Submitted" value={fmtDate(r.createdAt)} />
+                <div className="sm:col-span-2"><Info label="Description" value={r.expense.purpose} /></div>
                 <Info label="Total claimed" value={`PKR ${r.expense.totalClaimed.toLocaleString("en-PK")}`} />
                 <Info label="Total approved" value={`PKR ${r.expense.totalApproved.toLocaleString("en-PK")}`} />
               </div>

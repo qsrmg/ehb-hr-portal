@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ClipboardList, FileSpreadsheet, LogOut, Plane, Receipt, Wallet } from "lucide-react";
-import { Badge, LinkButton, PageHeader, Spinner, Table, Td } from "@/components/ui";
+import { Alert, Badge, LinkButton, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
 import { GlassCard } from "@/components/dashboard/GlassCard";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { useApi } from "@/lib/useApi";
@@ -28,6 +29,82 @@ type FinanceDashboard = {
   };
   needsAction: { id: number; title: string; type: string; typeLabel: string; employee: string; pendingSince: string }[];
 };
+
+type Money = { gross: number; deductions: number; net: number };
+type PayrollMonth = {
+  year: number; month: number; monthName: string;
+  months: { year: number; month: number; monthName: string }[];
+  payslips: { issued: number; missing: number };
+  /** Finance and Management only; HR never receives money figures. */
+  totals?: Money;
+  departments: ({ department: string; issued: number; missing: number } & Partial<Money>)[];
+};
+
+/** One month's payroll: totals (Finance/Management), issued vs missing, and a department breakdown. */
+function PayrollByMonth() {
+  const [selected, setSelected] = useState("");
+  const { data, loading, error } = useApi<PayrollMonth>(`/finance/payroll${selected ? `?year=${selected.slice(0, 4)}&month=${Number(selected.slice(5))}` : ""}`);
+  const key = (m: { year: number; month: number }) => `${m.year}-${String(m.month).padStart(2, "0")}`;
+  const options = data ? [...new Map([data, ...data.months].map((m) => [key(m), m])).values()].sort((a, b) => key(b).localeCompare(key(a))) : [];
+  const money = !!data?.totals;
+
+  return (
+    <GlassCard
+      title="Payroll by month"
+      actions={
+        data && (
+          <Select value={key(data)} onChange={(e) => setSelected(e.target.value)} className="w-44!" aria-label="Payroll month">
+            {options.map((m) => <option key={key(m)} value={key(m)}>{m.monthName} {m.year}</option>)}
+          </Select>
+        )
+      }
+    >
+      {error ? <Alert>{error}</Alert> : loading || !data ? <Spinner /> : (
+        <>
+          <div className={`grid gap-4 sm:grid-cols-2 ${money ? "lg:grid-cols-5" : ""}`}>
+            {data.totals && (
+              <>
+                <Stat label="Gross pay" value={`PKR ${fmtMoney(data.totals.gross)}`} />
+                <Stat label="Deductions" value={`PKR ${fmtMoney(data.totals.deductions)}`} />
+                <Stat label="Net pay" value={`PKR ${fmtMoney(data.totals.net)}`} />
+              </>
+            )}
+            <Stat label="Employees paid" value={String(data.payslips.issued)} hint="Pay slips issued" />
+            <Stat label="Missing a pay slip" value={String(data.payslips.missing)} hint="Active employees with no pay slip for this month" />
+          </div>
+          <h3 className="mb-2 mt-6 text-sm font-semibold text-slate-700">By department</h3>
+          <Table head={["Department", "Pay slips issued", "Missing", ...(money ? ["Gross", "Deductions", "Net"] : [])]} empty="No pay slips and no employees expected for this month.">
+            {data.departments.map((d) => (
+              <tr key={d.department}>
+                <Td>{d.department}</Td>
+                <Td className="text-right tabular-nums">{d.issued}</Td>
+                <Td className="text-right tabular-nums">{d.missing}</Td>
+                {money && (
+                  <>
+                    <Td className="text-right tabular-nums">{fmtMoney(d.gross ?? 0)}</Td>
+                    <Td className="text-right tabular-nums">{fmtMoney(d.deductions ?? 0)}</Td>
+                    <Td className="text-right tabular-nums">{fmtMoney(d.net ?? 0)}</Td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </Table>
+          {!money && <p className="mt-3 text-xs text-slate-500">Salary totals are shown to Finance and Management only.</p>}
+        </>
+      )}
+    </GlassCard>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <p className="mt-1 text-lg font-semibold tabular-nums text-charcoal">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+}
 
 const QUICK_LINKS: { href: string; label: string }[] = [
   { href: "/admin/loans", label: "Loans" },
@@ -186,6 +263,8 @@ export default function FinanceDashboardPage() {
           </div>
         </div>
       </GlassCard>
+
+      <PayrollByMonth />
 
       <GlassCard title="Exit clearance" actions={<Link href="/exits" className="text-sm font-semibold text-accent hover:underline">Exit clearance</Link>}>
         <div className="flex items-start gap-3">

@@ -9,9 +9,11 @@ import { fmtDate, fmtMoney } from "@/lib/format";
 
 type Claim = {
   requestId: number;
+  claimNumber: string;
   status: string;
   employee: { fullName: string; code: string; department: string | null };
   purpose: string;
+  expenseTypes: string[];
   items: number;
   totalClaimed: number;
   totalApproved: number;
@@ -47,15 +49,17 @@ export default function ExpenseClaimsPage() {
             {view === "to-pay" && data && data.length > 0 && (
               <p className="mb-3 text-sm text-slate-600">{data.length} claim(s) to pay, PKR {fmtMoney(total)} in total. Open a claim to mark it as paid.</p>
             )}
-            <Table head={["#", "Employee", "Purpose", "Items", "Claimed", "Approved", view === "paid" ? "Paid" : "Status"]} empty="No claims here.">
+            <Table head={["Claim no.", "Date", "Employee", "Description", "Expense type", "Items", "Claimed", "Approved", view === "paid" ? "Paid" : "Status"]} empty="No claims here.">
               {data?.map((c) => (
                 <tr key={c.requestId} className="hover:bg-slate-50">
-                  <Td className="text-slate-500">{c.requestId}</Td>
+                  <Td className="whitespace-nowrap"><Link href={`/requests/${c.requestId}`} className="font-medium text-accent hover:underline">{c.claimNumber}</Link></Td>
+                  <Td className="whitespace-nowrap">{fmtDate(c.submittedAt)}</Td>
                   <Td>
                     <div className="font-medium text-slate-900">{c.employee.fullName}</div>
                     <div className="text-xs text-slate-500">{c.employee.code}{c.employee.department ? ` · ${c.employee.department}` : ""}</div>
                   </Td>
-                  <Td className="whitespace-normal"><Link href={`/requests/${c.requestId}`} className="text-accent hover:underline">{c.purpose}</Link></Td>
+                  <Td className="whitespace-normal">{c.purpose}</Td>
+                  <Td className="whitespace-normal">{c.expenseTypes.join(", ")}</Td>
                   <Td className="text-right tabular-nums">{c.items}</Td>
                   <Td className="text-right tabular-nums">{fmtMoney(c.totalClaimed)}</Td>
                   <Td className={`text-right tabular-nums font-medium ${c.totalApproved !== c.totalClaimed ? "text-orange-700" : ""}`}>{fmtMoney(c.totalApproved)}</Td>

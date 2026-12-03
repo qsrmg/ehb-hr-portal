@@ -141,6 +141,15 @@ One command runs every browser test (design screenshots, a no-dead-links click-t
 - **Misrepresentation or misuse:** Finance or HR can withdraw the facility with a note; the amount already owed stays recoverable.
 - **On exit:** an outstanding balance is pre-filled into the final settlement, the same pattern as an unsettled travel advance.
 
+## Expense claims
+
+- **Approval chain:** Line Manager, then HR, then Finance. Claims above *Expense: Management also approves above* (off by default) add a Management step before Finance. A Head of Department's own claim, or a claim from someone with no Line Manager, goes Management → HR → Finance. The Head of Department is not a step.
+- **Nobody approves twice or their own claim:** the HR step is never the claimant or anyone named on an earlier step (e.g. a Line Manager who also holds HR), and Finance is never the claimant or anyone who approved earlier. If no HR user can take the step (for example HR's own claim with no other HR user), it is left out and the claim goes straight on, as with any other step that has nobody to send it to. Steps are taken in order; nobody can act on a later step early.
+- **Notifications:** each approver is asked in turn; the employee is told after every step who has it next, and on final approval. Finance is then told the claim is ready to pay. A rejection (with a reason) ends the claim and the employee is told; a return sends it back for changes, and resubmitting restarts the chain.
+- **Paying:** Finance marks an approved claim as paid with the date, method and reference, only on the payout days of the month (*Expense: days of the month reimbursement is paid out*, 15 and 30 by default; travel settlements are not restricted). The employee's own *My requests* list then shows **Paid**.
+- **Claim number:** `EHB/FIN/CLM/{year submitted}/{request number}`, e.g. `EHB/FIN/CLM/2026/0042`, shown in Finance's *Expense claims* list (with the date, description and expense types) and on the claim itself. It is built from the request number, so it is always unique but not consecutive.
+- **Claims submitted before the Head of Department step was removed** are moved over when the backend starts: a waiting or current Head of Department step becomes the HR step in the same place (HR is asked to act), or, if no HR user can take it, is removed and the claim moves on to the next step. This is idempotent and recorded in the audit log.
+
 ## Finance dashboard
 
 Top nav: *Reports → Finance dashboard* (Finance, HR and Management). One page covering outstanding loans, expense claims to pay, unsettled travel advances, requests waiting on Finance, exit clearance and payroll.
@@ -151,7 +160,8 @@ Top nav: *Reports → Finance dashboard* (Finance, HR and Management). One page 
   - **Recent corrections:** HR's pay slip edits in the last 30 days — employee, month, date and who corrected it, never the amount or the reason (the same privacy rule as the pay slip correction notification itself).
   - **Upload history:** the last 6 months, each as uploaded/not uploaded with its employee count, linking to *Payroll upload*.
   - **Total payroll this month:** the gross and net totals, summed directly from the stored pay slip columns — shown to Finance and Management only; HR does not receive this figure from the API at all (an explicit exception to Finance/HR/Management otherwise sharing this dashboard equally).
-- An employee or Line Manager gets a 403 from `/api/finance/dashboard` and sees no "Finance dashboard" link in the top nav at all.
+- **Payroll by month** (`/api/finance/payroll?year=&month=`, any uploaded month, this month by default): employees paid (pay slips issued) against active, already-joined employees with no pay slip, and the same per department. Finance and Management also see the gross, deductions and net totals, overall and per department, and each such view is recorded in the audit log; HR sees the counts and department headcount only, never a money figure. Pay slips have no draft state — they are published the moment Finance uploads them — so "issued" is what was published. A department is the employee's current one (pay slips do not store a department).
+- An employee or Line Manager gets a 403 from `/api/finance/dashboard` and `/api/finance/payroll`, and sees no "Finance dashboard" link in the top nav at all.
 
 ## Performance (BSC)
 

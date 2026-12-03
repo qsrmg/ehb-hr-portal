@@ -3,6 +3,8 @@
 // exit clearance and payroll — instead of checking each list page separately.
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
+import { audit } from "../lib/audit.js";
+import { HttpError } from "../middleware/error.js";
 import { currentUser, hasRole, requireAuth, requireRole } from "../middleware/auth.js";
 import { pendingForRoleWhere, TYPE_LABELS } from "../services/approvals.js";
 import { outstandingBalance } from "../services/loans.js";
@@ -127,5 +129,63 @@ financeRouter.get("/dashboard", async (req, res) => {
       id: s.requestId, title: s.request.title, type: s.request.type, typeLabel: TYPE_LABELS[s.request.type],
       employee: s.request.employee.fullName, pendingSince: s.pendingSince,
     })),
+  });
+});
+
+const NO_DEPARTMENT = "No department";
+
+/**
+ * Payroll for one month (?year=&month=, default this month): pay slips issued vs expected, per department.
+ * Money figures (gross, deductions, net) go to Finance and Management only, never HR (DECISIONS.md);
+ * HR gets the counts. Departments are each employee's current one: pay slips do not store a department.
+ */
+financeRouter.get("/payroll", async (req, res) => {
+  const user = currentUser(req);
+  const today = toDate(todayYmd());
+  const year = req.query.year ? Number(req.query.year) : today.getUTCFullYear();
+  const month = req.query.month ? Number(req.query.month) : today.getUTCMonth() + 1;
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new HttpError(400, "Choose a valid month and year");
+  }
+  const canSeeMoney = hasRole(user, "FINANCE", "MANAGEMENT");
+  const monthEnd = new Date(Date.UTC(year, month, 0));
+
+  const [uploadedMonths, slips, expected] = await Promise.all([
+    prisma.payrollUpload.findMany({ distinct: ["year", "month"], select: { year: true, month: true }, orderBy: [{ year: "desc" }, { month: "desc" }] }),
+    prisma.payslip.findMany({
+      where: { year, month },
+      select: { employeeId: true, gross: true, totalDeductions: true, netPay: true, employee: { select: { department: { select: { name: true } } } } },
+    }),
+    // Same rule as "missing a pay slip" on the dashboard: active and joined by the end of the month.
+    prisma.employee.findMany({ where: { status: "ACTIVE", joiningDate: { lte: monthEnd } }, select: { id: true, department: { select: { name: true } } } }),
+  ]);
+
+  const issuedIds = new Set(slips.map((s) => s.employeeId));
+  const missing = expected.filter((e) => !issuedIds.has(e.id));
+  const sum = (rows: typeof slips) => ({
+    gross: round2(rows.reduce((t, s) => t + Number(s.gross), 0)),
+    deductions: round2(rows.reduce((t, s) => t + Number(s.totalDeductions), 0)),
+    net: round2(rows.reduce((t, s) => t + Number(s.netPay), 0)),
+  });
+
+  const names = [...new Set([...slips.map((s) => s.employee.department?.name ?? NO_DEPARTMENT), ...missing.map((e) => e.department?.name ?? NO_DEPARTMENT)])]
+    .sort((a, b) => (a === NO_DEPARTMENT ? 1 : b === NO_DEPARTMENT ? -1 : a.localeCompare(b)));
+  const departments = names.map((name) => {
+    const rows = slips.filter((s) => (s.employee.department?.name ?? NO_DEPARTMENT) === name);
+    return {
+      department: name,
+      issued: rows.length,
+      missing: missing.filter((e) => (e.department?.name ?? NO_DEPARTMENT) === name).length,
+      ...(canSeeMoney ? sum(rows) : {}),
+    };
+  });
+
+  if (canSeeMoney && slips.length) await audit(user.id, "VIEW_SENSITIVE", "PayrollSummary", `${year}-${String(month).padStart(2, "0")}`);
+  res.json({
+    year, month, monthName: MONTHS[month - 1],
+    months: uploadedMonths.map((m) => ({ ...m, monthName: MONTHS[m.month - 1] })),
+    payslips: { issued: slips.length, missing: missing.length },
+    ...(canSeeMoney ? { totals: sum(slips) } : {}),
+    departments,
   });
 });

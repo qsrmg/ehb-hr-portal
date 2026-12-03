@@ -15,6 +15,8 @@ export type RequestSummary = {
   employee: { id: number; fullName: string; code: string; department: string | null };
   currentStepLabel: string | null;
   pendingSince?: string | null;
+  /** Expense Claims only: Finance has recorded the payment. */
+  paid?: boolean;
 };
 
 export function RequestList({ rows, showEmployee, empty }: { rows: RequestSummary[]; showEmployee?: boolean; empty: string }) {
@@ -36,7 +38,7 @@ export function RequestList({ rows, showEmployee, empty }: { rows: RequestSummar
           </Td>
           <Td>{fmtDate(r.createdAt)}</Td>
           <Td>
-            <StatusBadge status={r.status} />
+            <StatusBadge status={r.status} label={r.paid ? "Paid" : undefined} />
             {r.currentStepLabel && <span className="ml-2 text-xs text-slate-500">with {r.currentStepLabel}</span>}
           </Td>
         </tr>
