@@ -94,7 +94,7 @@ await step(2, "HR corrects Saif Munir Qureshi's pay slip from his employee recor
   await as("hr@ehb.local", async (page) => {
     await page.goto(`${BASE}/admin/employees/${ctx.aliId}`);
     await page.getByRole("heading", { name: "Saif Munir Qureshi" }).waitFor();
-    // exact: true, not the sidebar's "Pay slips & tax" nav link, which also matches a plain substring search.
+    // exact: true, not the top navigation's "Pay slips & tax" link, which also matches a plain substring search.
     await page.getByRole("link", { name: "Pay slips", exact: true }).click();
     await page.waitForURL(/\/payslips\?employeeId=/);
     const row = page.locator("tr", { has: page.getByText(`${ctx.slip.monthName} ${ctx.slip.year}`) });

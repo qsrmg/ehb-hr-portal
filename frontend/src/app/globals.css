@@ -18,7 +18,7 @@
   --color-ink-900: #101f3a; /* midnight blue: landing/sign-in panels */
   --color-ink-800: #15284a; /* landing/sign-in cards */
   --color-ink-700: #1c3259; /* landing/sign-in raised tiles, inputs */
-  --color-line: #e5e7eb; /* thin card/sidebar border (signed-in portal) */
+  --color-line: #e5e7eb; /* thin card border (signed-in portal) */
   --color-mist: #f5f7fb; /* soft near-white surface */
   --color-haze: #9fb0cc; /* muted blue-grey text on the dark landing/sign-in hero */
   --color-primary: #2563eb; /* EHB blue */
@@ -42,7 +42,7 @@ body {
   color: var(--foreground);
 }
 
-/* Scrolls without showing a scrollbar (the sidebar menu on short screens). */
+/* Scrolls without showing a scrollbar (the phone menu drawer and horizontal tab strips). */
 .no-scrollbar {
   scrollbar-width: none;
 }

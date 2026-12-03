@@ -27,7 +27,7 @@ type AuthState = {
   login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   refresh: () => Promise<void>;
-  /** Bumped whenever any profile photo is uploaded, so every <Avatar> on screen (sidebar included) refetches
+  /** Bumped whenever any profile photo is uploaded, so every <Avatar> on screen (top navigation included) refetches
    * even when its src path (e.g. "/employees/3/photo") didn't itself change — see components/Avatar.tsx. */
   photoVersion: number;
   bumpPhotoVersion: () => void;

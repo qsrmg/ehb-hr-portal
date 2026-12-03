@@ -27,7 +27,7 @@ function render(build: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
 function header(doc: PDFKit.PDFDocument, title: string, subtitle?: string) {
   doc.rect(0, 0, doc.page.width, 90).fill(NAVY);
   if (LOGO) {
-    // A white tile for the logo, the same treatment as the signed-in app's sidebar and sign-in page.
+    // A white tile for the logo, the same treatment as the signed-in app's top navigation and sign-in page.
     const tileWidth = 110;
     const tileHeight = 46;
     const tileX = doc.page.width - 50 - tileWidth;

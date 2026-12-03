@@ -19,7 +19,7 @@ import { useApi } from "@/lib/useApi";
 import { currentMonth, fmtDate, fmtDateTime, fmtMoney, MONTH_NAMES } from "@/lib/format";
 
 // Premium dashboard: a white, card-based redesign of the same real data the previous dashboard showed
-// (nothing here is demonstration/hardcoded data — see the API calls below). The sidebar and every other
+// (nothing here is demonstration/hardcoded data — see the API calls below). The top navigation and every other
 // signed-in page keep the existing dark theme; this page alone switches to light, premium cards, consistent
 // with how Attendance/Leave/Team etc. already render their own content as white cards on the dark shell.
 

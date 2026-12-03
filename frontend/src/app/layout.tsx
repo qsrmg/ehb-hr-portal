@@ -8,7 +8,7 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-// Landing, sign-in, dashboard and sidebar (EHB HR Portal design)
+// Landing, sign-in, dashboard and top navigation (EHB HR Portal design)
 const manrope = Manrope({
   variable: "--font-manrope",
   subsets: ["latin"],

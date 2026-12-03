@@ -29,7 +29,7 @@ describe("Qualification records", () => {
     for (const [k, v] of Object.entries(fields)) fd.append(k, v);
     if (withFile) fd.append("file", new Blob(["%PDF-1.4 degree certificate"], { type: "application/pdf" }), "degree.pdf");
     const res = await fetch(`${api.base}/employees/${employeeId}/qualifications`, { method: "POST", headers: { Authorization: `Bearer ${token[who]}` }, body: fd });
-    return { status: res.status, data: (await res.json()) as { id: number; message?: string; completed?: boolean; verified?: boolean } };
+    return { status: res.status, data: (await res.json()) as { id: number; message?: string; completed?: boolean; verified?: boolean; createdBy?: string } };
   };
   const downloadDocument = async (who: string, employeeId: number, qualId: number) =>
     fetch(`${api.base}/employees/${employeeId}/qualifications/${qualId}/document`, { headers: { Authorization: `Bearer ${token[who]}` } });
@@ -92,7 +92,7 @@ describe("Qualification records", () => {
     const own = await createQualification("employee", id.employee!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" });
     ok(own, 201);
     assert.equal(own.data.verified, false);
-    assert.equal((own.data as { createdBy: string }).createdBy, "Ali Raza");
+    assert.equal(own.data.createdBy, "Ali Raza");
     // Nobody (not even the employee) can add a qualification record onto someone else's.
     forbidden(await createQualification("employee", id.hr!, { type: "BACHELORS", evidenceType: "DEGREE_CERTIFICATE", completed: "false" }));
 
