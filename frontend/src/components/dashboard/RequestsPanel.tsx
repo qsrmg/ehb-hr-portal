@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { EmptyState, Table, Td } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { GlassCard } from "./GlassCard";
 import { fmtDate } from "@/lib/format";
@@ -36,24 +36,45 @@ export function RequestsPanel({ rows }: { rows: RequestRow[] }) {
           action={<Link href="/requests/new/leave" className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(37,99,235,.55)] transition hover:bg-primary-hover">Apply for leave</Link>}
         />
       ) : (
-        <Table head={["Request", "Type", "Date", "Status"]} empty="No requests to show">
-          {rows.map((r) => {
-            const statusKey = r.inProgress ? "IN_PROGRESS" : r.status;
-            return (
-              <tr key={r.id} className="anim-fade-in-fast transition-colors hover:bg-slate-50">
-                <Td><Link href={`/requests/${r.id}`} className="font-semibold text-charcoal hover:text-accent">{r.title}</Link></Td>
-                <Td className="text-slate-500">{r.typeLabel}</Td>
-                <Td className="whitespace-nowrap text-slate-500">{fmtDate(r.createdAt)}</Td>
-                <Td>
-                  <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLE[statusKey] ?? "bg-slate-100 text-slate-600"}`}>
-                    {STATUS_LABEL[statusKey] ?? r.status}
-                  </span>
-                  {r.status === "PENDING" && r.currentStepLabel && <div className="mt-0.5 text-xs text-slate-500">with {r.currentStepLabel}</div>}
-                </Td>
+        // Not the shared Table: that one never wraps a cell and scrolls sideways, which in a one-third-width
+        // card hid Date and Status. Fixed column widths with wrapping Request/Type text keep all four columns
+        // inside the card at every width.
+        <div className="-mx-4 -mt-4">
+          <table className="w-full table-fixed text-xs sm:text-sm">
+            <colgroup>
+              <col className="w-[34%]" />
+              <col className="w-[24%]" />
+              <col className="w-[20%]" />
+              <col className="w-[22%]" />
+            </colgroup>
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                <th className="py-2.5 pl-4 pr-2">Request</th>
+                <th className="px-2 py-2.5">Type</th>
+                <th className="px-2 py-2.5">Date</th>
+                <th className="py-2.5 pl-2 pr-4">Status</th>
               </tr>
-            );
-          })}
-        </Table>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((r) => {
+                const statusKey = r.inProgress ? "IN_PROGRESS" : r.status;
+                return (
+                  <tr key={r.id} className="anim-fade-in-fast align-top transition-colors hover:bg-slate-50">
+                    <td className="wrap-break-word py-3 pl-4 pr-2"><Link href={`/requests/${r.id}`} className="font-semibold text-charcoal hover:text-accent">{r.title}</Link></td>
+                    <td className="wrap-break-word px-2 py-3 text-slate-500">{r.typeLabel}</td>
+                    <td className="px-2 py-3 text-slate-500">{fmtDate(r.createdAt)}</td>
+                    <td className="py-3 pl-2 pr-4">
+                      <span className={`inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_STYLE[statusKey] ?? "bg-slate-100 text-slate-600"}`}>
+                        {STATUS_LABEL[statusKey] ?? r.status}
+                      </span>
+                      {r.status === "PENDING" && r.currentStepLabel && <div className="mt-0.5 wrap-break-word text-xs text-slate-500">with {r.currentStepLabel}</div>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </GlassCard>
   );

@@ -99,7 +99,8 @@ export default function DashboardPage() {
   if (error || !data || !user) return <Alert>{error}</Alert>;
 
   const holidays = [...(holidaysThis.data ?? []), ...(holidaysNext.data ?? [])];
-  const nextHoliday = holidays.filter((h) => h.date >= data.today).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+  const upcomingHolidays = holidays.filter((h) => h.date >= data.today).sort((a, b) => a.date.localeCompare(b.date));
+  const nextHoliday = upcomingHolidays[0] ?? null;
   const lastImported = data.month.lastImported;
   const checkInLabel = clock(data.todayAttendance?.checkIn ?? null);
   const dataStale = !checkInLabel && (!lastImported || lastImported < mostRecentWorkingDay(data.today, new Set(holidays.map((h) => h.date))));
@@ -132,7 +133,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative isolate">
+    <div className="dash-3d relative isolate">
       {/* A couple of soft blurred blobs behind the banner only — the page background itself is AppShell's
           full-bleed gradient, shared by every signed-in page. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[320px] overflow-hidden">
@@ -150,7 +151,7 @@ export default function DashboardPage() {
       />
 
       {/* KPI cards: only ever real, role-appropriate data — see KpiCard for the "not shown for your role" rule. */}
-      <div className={`grid gap-4 ${KPI_GRID_COLS[kpiCount] ?? "sm:grid-cols-2"}`}>
+      <div className={`grid grid-cols-1 gap-4 ${KPI_GRID_COLS[kpiCount] ?? "sm:grid-cols-2"}`}>
         <KpiCard
           label="Today's in-time"
           value={null}
@@ -159,7 +160,7 @@ export default function DashboardPage() {
           icon={CheckSquare}
           tone="primary"
           href={!lastImported && hasRole(user, "HR") ? "/admin/attendance" : "/attendance"}
-          hint={data.todayAttendance ? `Arriving after ${clock(data.rules.lateAfter)?.replace(/^0/, "")} counts as Late` : lastImported ? `Imported up to ${lastImported}` : hasRole(user, "HR") ? "Not imported yet — import attendance" : "No attendance imported yet"}
+          hint={data.todayAttendance ? `Arriving after ${clock(data.rules.lateAfter)?.replace(/^0/, "")} counts as Late` : lastImported ? `Imported up to ${fmtDate(lastImported)}` : hasRole(user, "HR") ? "Not imported yet — import attendance" : "No attendance imported yet"}
         />
         <KpiCard label="My pending requests" value={data.myPending.length} icon={ClipboardList} tone="violet" href="/requests?status=PENDING" hint={data.myPending[0]?.currentStepLabel ? `Waiting with ${data.myPending[0].currentStepLabel}` : undefined} />
         {approver && <KpiCard label="Waiting for your approval" value={data.tasks.length} icon={UserCheck} tone="sun" href="/approvals" hint={data.tasks.length ? "Needs your decision" : "Nothing waiting"} />}
@@ -169,24 +170,24 @@ export default function DashboardPage() {
         {data.hr && <KpiCard label="Late warnings this month" value={data.hr.lateWarningsThisMonth} icon={ShieldAlert} tone="red" href="/admin/late-warnings" />}
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="xl:col-span-2"><AttendanceAnalytics /></div>
-        <ComingUp nextHoliday={nextHoliday} today={data.today} canManageHolidays={hasRole(user, "HR")} training={data.upcomingTraining} />
+        <ComingUp nextHoliday={nextHoliday} laterHolidays={upcomingHolidays.slice(1, 3)} today={data.today} canManageHolidays={hasRole(user, "HR")} training={data.upcomingTraining} />
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <LeaveDoughnut balances={quota} />
         <RequestsPanel rows={data.recent} />
         <MyCalendar canManageHolidays={hasRole(user, "HR")} />
       </div>
 
-      <div className={`grid items-start gap-5 ${bottomCount === 1 ? "" : bottomCount === 2 ? "lg:grid-cols-2" : "lg:grid-cols-2 xl:grid-cols-3"}`}>
+      <div className={`grid grid-cols-1 gap-5 ${bottomCount === 1 ? "" : bottomCount === 2 ? "lg:grid-cols-2" : "lg:grid-cols-2 xl:grid-cols-3"}`}>
         <RecentActivity rows={data.activity} orgEvents={data.hr?.events} />
         {seesPayroll && <PayrollSummary canUpload={hasRole(user, "FINANCE")} />}
         {data.hr && <EmployeeSnapshot data={data.hr} />}
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {data.loan && (
           <GlassCard title="Loan / salary advance" icon="wallet">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -197,9 +198,9 @@ export default function DashboardPage() {
         )}
           {approver && (
             <GlassCard
+              icon="inbox"
               title={
-                <span className="inline-flex items-center gap-2">
-                  <Icon name="inbox" className="h-[18px] w-[18px] shrink-0 text-primary" />
+                <span className="inline-flex flex-wrap items-center gap-2">
                   Waiting for your approval
                   {data.tasks.length > 0 && (
                     <span className="inline-flex items-center rounded-full bg-sun/20 px-2 py-0.5 text-xs font-bold text-amber-800">

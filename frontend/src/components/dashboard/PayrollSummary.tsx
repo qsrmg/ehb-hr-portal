@@ -60,7 +60,7 @@ export function PayrollSummary({ canUpload }: { canUpload: boolean }) {
       ) : !data ? (
         <Spinner />
       ) : (
-        <div className="space-y-4" data-testid="payroll-summary">
+        <div className="flex h-full flex-col gap-4" data-testid="payroll-summary">
           <div className="grid gap-4 sm:grid-cols-2">
             {data.totals ? (
               <div className="rounded-xl bg-slate-50 p-4">
@@ -77,7 +77,7 @@ export function PayrollSummary({ canUpload }: { canUpload: boolean }) {
             </ul>
           </div>
           {data.payslips.issued === 0 && <p className="text-sm text-slate-500">No pay slips uploaded for {data.monthName} {data.year}.</p>}
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-auto flex flex-wrap gap-2">
             {canUpload && (
               <Link href="/admin/payroll" className={`${linkBtn} bg-primary text-white shadow-[0_10px_24px_-12px_rgba(37,99,235,.55)] hover:bg-primary-hover`}>
                 <Upload className="h-4 w-4" aria-hidden="true" />Upload pay slips

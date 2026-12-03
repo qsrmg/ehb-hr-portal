@@ -14,7 +14,7 @@ export function EmployeeSnapshot({ data }: { data: Snapshot }) {
   ];
   return (
     <GlassCard title="Employee snapshot" icon="users">
-      <ul className="grid grid-cols-2 gap-3">
+      <ul className="grid h-full auto-rows-fr grid-cols-2 gap-3">
         {tiles.map(({ label, value, href, icon: Icon, tone }) => (
           <li key={label}>
             <Link href={href} className={`flex h-full flex-col items-center justify-center gap-1 rounded-xl p-3 text-center transition motion-safe:hover:-translate-y-0.5 hover:shadow-md ${tone}`}>

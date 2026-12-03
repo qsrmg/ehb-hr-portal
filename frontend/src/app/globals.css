@@ -175,6 +175,88 @@ body {
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * Dashboard cards (the dashboard page only: its root has .dash-3d). Every card with
+ * data-tilt (GlassCard, KpiCard; see useTilt) fills its grid cell so cards in a row
+ * are equally tall, enters once with a staggered rise, and tilts toward the mouse.
+ * Only transform and opacity animate. Reduced motion: no entrance, no tilt. Touch,
+ * pens and screens under 1024px: no tilt.
+ * ------------------------------------------------------------------------- */
+.dash-3d [data-tilt] {
+  position: relative;
+  height: 100%;
+}
+.dash-3d [data-tilt] :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dash-3d [data-tilt] {
+    animation: dash-card-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  /* The 7-day check-in bars grow from the bottom, one after another (--d is the bar's index). */
+  .dash-3d .bar-grow {
+    transform-origin: center bottom;
+    animation: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--d, 0) * 60ms + 350ms);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .dash-3d [data-tilt] {
+    /* backdrop-filter would flatten the 3D context, so the title and icon chips could not lift; over the
+       page's soft gradient the blur was barely visible anyway. */
+    backdrop-filter: none;
+    transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+    transform-style: preserve-3d;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s;
+  }
+  .dash-3d [data-tilt][data-tilting] {
+    --lift: -3px;
+    transition-duration: 0.18s, 0.2s;
+  }
+  .dash-3d [data-tilt] > header {
+    transform-style: preserve-3d;
+  }
+  .dash-3d [data-tilt] .tilt-lift {
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .dash-3d [data-tilt][data-tilting] .tilt-lift {
+    transform: translateZ(14px);
+  }
+  /* A soft light that follows the mouse (behind the content) and a deeper, layered shadow: both fade in. */
+  .dash-3d [data-tilt]::before,
+  .dash-3d [data-tilt]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .dash-3d [data-tilt]::before {
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(219, 234, 254, 0.7), rgba(255, 255, 255, 0) 60%);
+  }
+  .dash-3d [data-tilt]::after {
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 10px 20px -6px rgba(37, 99, 235, 0.14),
+      0 28px 56px -16px rgba(30, 64, 175, 0.24);
+  }
+  .dash-3d [data-tilt][data-tilting]::before,
+  .dash-3d [data-tilt][data-tilting]::after {
+    opacity: 1;
+  }
+}
+
+@keyframes dash-card-in {
+  from { opacity: 0; transform: perspective(1100px) rotateX(7deg) rotateY(0deg) translateY(18px); }
+}
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+}
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }

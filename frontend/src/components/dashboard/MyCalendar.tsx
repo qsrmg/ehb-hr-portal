@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Spinner } from "@/components/ui";
 import { GlassCard } from "./GlassCard";
 import { currentMonth, fmtDate, shiftMonth, todayYmd } from "@/lib/format";
@@ -38,10 +39,10 @@ export function MyCalendar({ canManageHolidays }: { canManageHolidays: boolean }
       title="My calendar"
       icon="calendar"
       actions={
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className="rounded-lg px-2 py-1 text-sm font-bold text-slate-600 hover:bg-slate-100">‹</button>
-          <span className="min-w-20 text-center text-sm font-semibold text-charcoal">{label}</span>
-          <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className="rounded-lg px-2 py-1 text-sm font-bold text-slate-600 hover:bg-slate-100">›</button>
+        <div className="flex items-center gap-0.5 rounded-full bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-inset ring-slate-200">
+          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className="flex h-7 w-7 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0B1F4D]"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+          <span className="min-w-20 text-center text-sm font-semibold tabular-nums text-[#0B1F4D]" aria-live="polite">{label}</span>
+          <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className="flex h-7 w-7 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0B1F4D]"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
         </div>
       }
     >
