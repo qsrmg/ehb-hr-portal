@@ -50,7 +50,7 @@ export function LeaveDoughnut({ balances }: { balances: LeaveBalance[] }) {
       {rows.length === 0 ? (
         <Empty>No leave quotas apply to your record.</Empty>
       ) : (
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center xl:flex-col">
           <div className="relative shrink-0" style={{ width: size, height: size }}>
             <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
               <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-track)" strokeWidth={strokeWidth} />

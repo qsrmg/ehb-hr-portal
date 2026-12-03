@@ -145,38 +145,36 @@ for (const { who, email } of USERS) {
     })();
     check(`More panel for ${who} lists ${moreCount} pages`);
 
-    // ---- 3. Dashboard's own cards and links ----
-    await goHome();
+    // ---- 3. Dashboard's own cards and widgets: every internal link, each distinct href once ----
+    // Widgets load their own data after the page heading, so wait for the network to settle before reading links.
+    const dashboardReady = async () => { await goHome(); await page.waitForLoadState("networkidle"); };
+    await dashboardReady();
+    const main = page.locator("main");
+    const widget = (title) => main.getByRole("heading", { name: title, exact: true });
+    const seesPayroll = who === "hr" || who === "finance";
+    if ((await widget("Payroll summary").count()) !== (seesPayroll ? 1 : 0)) throw new Error(`Payroll summary ${seesPayroll ? "missing" : "shown"} for ${who}`);
+    if ((await widget("Employee snapshot").count()) !== (who === "hr" ? 1 : 0)) throw new Error(`Employee snapshot ${who === "hr" ? "missing" : "shown"} for ${who}`);
+    if (await widget("This month").count()) throw new Error(`The removed "This month" card is still shown for ${who}`);
+    for (const title of ["Attendance analytics", "Upcoming", "Leave balance", "My requests", "My calendar", "Recent activity"]) {
+      if (!(await widget(title).count())) throw new Error(`"${title}" widget missing for ${who}`);
+    }
+    if (who === "hr") {
+      const payroll = await main.getByTestId("payroll-summary").innerText();
+      if (payroll.includes("PKR")) throw new Error("HR's Payroll summary shows a PKR figure");
+      check("HR: Payroll summary shows counts only, no PKR; Employee snapshot shown");
+    } else {
+      check(`${who}: Payroll summary ${seesPayroll ? "shown" : "hidden"}, Employee snapshot hidden, "This month" removed`);
+    }
+
+    const dashHrefs = [...new Set(await main.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href"))))];
     let cardsVisited = 0;
-    const kpiLabels = ["Today's in-time", "My pending requests", "Waiting for your approval", "Active employees", "On leave today", "Late warnings this month"];
-    for (const label of kpiLabels) {
-      await goHome();
-      const link = page.locator("main").getByText(label, { exact: false }).locator("xpath=ancestor::a[1]");
-      if (!(await link.count())) continue;
-      const href = await link.first().getAttribute("href");
-      if (!href || visitedHrefs.has(href)) continue;
-      visitedHrefs.add(href);
-      await link.first().click();
-      await assertPageOk(page, label);
+    for (const href of dashHrefs) {
+      await dashboardReady();
+      await main.locator(`a[href="${href}"]`).first().click();
+      await assertPageOk(page, `dashboard → ${href}`);
       cardsVisited++;
     }
-    for (const label of ["Next public holiday", "Upcoming team leave", "Annual Leave", "This month"]) {
-      await goHome();
-      const link = page.locator("main").getByText(label, { exact: false }).locator("xpath=ancestor::a[1]");
-      if (!(await link.count())) continue;
-      await link.first().click();
-      await assertPageOk(page, label);
-      cardsVisited++;
-    }
-    for (const label of ["All requests", "All approvals", "All pay slips", "Details"]) {
-      await goHome();
-      const link = page.getByRole("link", { name: label }).first();
-      if (!(await link.count())) continue;
-      await link.click();
-      await assertPageOk(page, label);
-      cardsVisited++;
-    }
-    check(`Dashboard cards/links for ${who}: ${cardsVisited} visited`);
+    check(`Dashboard cards/widgets for ${who}: all ${cardsVisited} distinct links visited, none dead`);
 
     await context.close();
     check(`${who}: ${visited} distinct nav/dropdown pages reached with no dead link or error page`);

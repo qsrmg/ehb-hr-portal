@@ -166,17 +166,17 @@ leaveRouter.post("/carry-forward", requireRole("HR"), async (req, res) => {
   res.json({ updated });
 });
 
-/** Approved (and pending) leave in a month for the team calendar. */
+/** Approved (and pending) leave in a month for the team calendar; ?mine=1 for the caller's own leave only. */
 leaveRouter.get("/calendar", async (req, res) => {
   const user = currentUser(req);
   const { year, month } = parseMonth(req.query.month);
   const { start, end } = monthRange(year, month);
-  const all = hasRole(user, "HR", "MANAGEMENT");
+  const scope = req.query.mine === "1" ? { employeeId: user.id } : hasRole(user, "HR", "MANAGEMENT") ? {} : { employee: { managerId: user.id } };
   const rows = await prisma.leaveRequest.findMany({
     where: {
       startDate: { lte: end },
       endDate: { gte: start },
-      request: { status: { in: ["APPROVED", "PENDING"] }, ...(all ? {} : { employee: { managerId: user.id } }) },
+      request: { status: { in: ["APPROVED", "PENDING"] }, ...scope },
     },
     include: {
       leaveType: { select: { name: true, code: true } },

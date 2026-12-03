@@ -95,6 +95,15 @@ Decided: an Expense Claim goes **Line Manager → HR → (Management, only above
 | HR step after a Management step taken by an HR user | When the only HR user who could take the HR step has already approved the Management step before it (a HOD's own claim, or a claimant with no Line Manager), the approval engine's general "never stuck" rule lets them act on the HR step too, rather than leave the claim with nobody to approve it. Finance still excludes them. | Allowed, so the claim is not stuck | HR/Management — or give a second person the HR role |
 | Payroll by month: who is "missing" a pay slip in a past month | The same rule as this month's (the "missing a pay slip" item at the top of this file): employees **currently** active who had joined by the end of that month. Someone who has since left is not counted as missing for an earlier month; a department is the employee's current one, since pay slips do not store a department | Current status and department | HR/Finance |
 
+**Dashboard widgets**
+
+Decided: the attendance rate is (on time + late + half day) ÷ (those + absent); leave and travel are shown separately and not counted. The 7-day check-in trend is each user's own last 7 working days, with no company-wide trend. HR's "On leave today" (KPI card and Employee snapshot) counts **people** on approved leave today, not leave requests: before, one person with two overlapping approved requests counted twice. Payroll summary keeps the rule above: HR sees counts only, never a PKR figure.
+
+| Setting | Controls | Default | Decide |
+|---|---|---|---|
+| Announcements / HR notices | **Not built.** Would need an `Announcement` table (title, body, start/end, audience, author) and a migration, an HR page to post and edit, and a feed on the dashboard | Not built | HR/Management |
+| Viewing Payroll summary as Finance or Management | Each dashboard load that shows money figures writes a "viewed payroll summary" entry to the audit log, the same rule as the Finance dashboard's Payroll by month | Logged | HR/Management, if the log gets too busy |
+
 **Loan / Salary Advance Policy (effective 5 October 2026)**
 
 Supersedes the earlier assumption that EHB does not offer employee loans (an out-of-scope note from an earlier read-only policy audit, never itself a decision recorded here — there was nothing to revert). Reuses the generic approval engine, notify/audit, and the exit settlement pre-fill pattern already used for travel advances.

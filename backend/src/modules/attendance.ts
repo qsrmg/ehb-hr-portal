@@ -32,6 +32,20 @@ attendanceRouter.get("/me", async (req, res) => {
   });
 });
 
+/** The signed-in user's own totals for a calendar year (default this year), month by month up to this month. */
+attendanceRouter.get("/me/year", async (req, res) => {
+  const user = currentUser(req);
+  const today = todayYmd();
+  const thisYear = Number(today.slice(0, 4));
+  const year = req.query.year ? Number(req.query.year) : thisYear;
+  if (!Number.isInteger(year) || year < 2000 || year > thisYear) throw new HttpError(400, "Choose a valid year");
+  const lastMonth = year === thisYear ? Number(today.slice(5, 7)) : 12;
+  const months = await Promise.all(Array.from({ length: lastMonth }, (_, i) => monthlyAttendance(user.id, year, i + 1)));
+  const summary = { onTime: 0, late: 0, halfDay: 0, absent: 0, leave: 0, travel: 0, workingDays: 0 };
+  for (const m of months) for (const k of Object.keys(summary) as (keyof typeof summary)[]) summary[k] += m.summary[k];
+  res.json({ year, lastImported: months[0]?.lastImported ?? null, summary });
+});
+
 attendanceRouter.get("/employee/:id", async (req, res) => {
   const user = currentUser(req);
   const id = Number(req.params.id);

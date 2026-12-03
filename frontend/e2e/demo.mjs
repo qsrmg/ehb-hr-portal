@@ -122,17 +122,22 @@ await step("2.1", "Hamza: 2 tasks waiting; approves Saif Munir Qureshi's leave f
     await snap(page, "hamza-expense");
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await visible(page, "Approved.", { exact: true });
-    check("Expense claim approved; now with Finance");
+    check("Expense claim approved; now with HR");
     await go(page, "/team", /Team/);
     await snap(page, "hamza-team");
   });
 });
 
 // ---------------- Part 3: HR (Ayesha) ----------------
-await step("3.1", "Ayesha: HR dashboard, employee record, late warnings, leave types, settings, audit log", async (check) => {
+await step("3.1", "Ayesha: HR dashboard, approves the expense claim, employee record, late warnings, leave types, settings, audit log", async (check) => {
   await as("ayesha", async (page) => {
     await visible(page, "Active employees");
     await snap(page, "ayesha-dashboard");
+    await go(page, "/approvals", "Approvals");
+    await page.getByRole("link", { name: /Expense Claim/ }).first().click();
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await visible(page, "Approved.", { exact: true });
+    check("HR approves Saif Munir Qureshi's expense claim; now with Finance");
     await go(page, "/admin/employees", "Employees");
     await page.getByRole("link", { name: "Sara Javed" }).click();
     await page.getByLabel(/^Grade/).waitFor();

@@ -106,9 +106,14 @@ employeesRouter.get("/", async (req, res) => {
   const departmentId = req.query.departmentId ? Number(req.query.departmentId) : undefined;
   const status = req.query.status === "INACTIVE" ? "INACTIVE" : req.query.status === "ALL" ? undefined : "ACTIVE";
   const fullAccess = hasRole(user, "HR", "MANAGEMENT", "FINANCE", "ADMIN");
+  const today = toDate(todayYmd());
   const where: Prisma.EmployeeWhereInput = {
     ...(fullAccess ? {} : { managerId: user.id }),
     ...(status ? { status } : {}),
+    // Approved leave covering today; narrows whatever the caller may already see, never widens it.
+    ...(req.query.onLeave === "today"
+      ? { requests: { some: { status: "APPROVED", leaveRequest: { startDate: { lte: today }, endDate: { gte: today } } } } }
+      : {}),
     ...(departmentId ? { departmentId } : {}),
     ...(q
       ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] }

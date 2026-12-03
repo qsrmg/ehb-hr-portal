@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Calendar as CalendarIcon, CheckSquare, ClipboardList, LogOut, ShieldAlert, TrendingUp, UserCheck, Users } from "lucide-react";
+import { Calendar as CalendarIcon, CheckSquare, ClipboardList, LogOut, ShieldAlert, UserCheck, Users } from "lucide-react";
 import { Alert, EmptyState, Spinner } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { GlassCard } from "@/components/dashboard/GlassCard";
 import { KpiCard } from "@/components/dashboard/KpiCard";
-import { AttendanceAnalytics, type AttendanceDay, type AttendanceSummary } from "@/components/dashboard/AttendanceAnalytics";
-import { ComingUp, type Holiday } from "@/components/dashboard/ComingUp";
+import { AttendanceAnalytics, type AttendanceSummary } from "@/components/dashboard/AttendanceAnalytics";
+import { ComingUp, type Holiday, type UpcomingTraining } from "@/components/dashboard/ComingUp";
 import { LeaveDoughnut, type LeaveBalance } from "@/components/dashboard/LeaveDoughnut";
 import { RequestsPanel, type RequestRow } from "@/components/dashboard/RequestsPanel";
-import { RecentActivity } from "@/components/dashboard/RecentActivity";
+import { RecentActivity, type ActivityItem, type OrgEvent } from "@/components/dashboard/RecentActivity";
+import { MyCalendar } from "@/components/dashboard/MyCalendar";
+import { PayrollSummary } from "@/components/dashboard/PayrollSummary";
+import { EmployeeSnapshot } from "@/components/dashboard/EmployeeSnapshot";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { hasRole, useAuth, type User } from "@/lib/auth";
 import { download, post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import { currentMonth, fmtDate, fmtDateTime, fmtMoney, MONTH_NAMES } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney, MONTH_NAMES } from "@/lib/format";
 
 // Premium dashboard: a white, card-based redesign of the same real data the previous dashboard showed
 // (nothing here is demonstration/hardcoded data — see the API calls below). The top navigation and every other
@@ -26,21 +29,23 @@ import { currentMonth, fmtDate, fmtDateTime, fmtMoney, MONTH_NAMES } from "@/lib
 type Dashboard = {
   today: string;
   todayAttendance: { checkIn: string | null; checkOut: string | null; status: string } | null;
-  month: { name: string; year: number; lastImported: string | null; summary: AttendanceSummary & { leave: number; travel: number } };
+  month: { name: string; year: number; lastImported: string | null; summary: AttendanceSummary };
   balances: (LeaveBalance & { hasQuota: boolean; used: number })[];
   myPending: { id: number; title: string; typeLabel: string; status: string; currentStepLabel: string | null; createdAt: string }[];
   recent: RequestRow[];
+  upcomingTraining: UpcomingTraining | null;
+  activity: ActivityItem[];
   tasks: { requestId: number; type: string; title: string; typeLabel: string; step: string; employee: string; pendingSince: string }[];
   latestPayslip: { id: number; monthName: string; month: number; year: number; netPay: number } | null;
   rules: { lateAfter: string; payslipsDueDay: number; annualCarryForwardMax: number | null };
-  hr: { lateWarningsThisMonth: number; activeEmployees: number; onLeaveToday: number } | null;
+  hr: {
+    lateWarningsThisMonth: number; activeEmployees: number; onLeaveToday: number; inactiveEmployees: number; totalEmployees: number; events: OrgEvent[];
+  } | null;
   team: { onLeaveToday: number } | null;
   unreadNotifications: number;
   myTasks: { toDo: number; inProgress: number };
   loan: { requestId: number; outstandingBalance: number } | null;
 };
-
-type MonthAttendance = { summary: AttendanceSummary; days: AttendanceDay[]; rules: { lateAfter: string } };
 
 const isApprover = (u: User) => u.hasTeam || u.roles.some((r) => r !== "EMPLOYEE");
 /** Simple requests can be approved from the dashboard; the rest open the request (they need more than a click). */
@@ -83,8 +88,6 @@ const primaryBtn = "inline-flex items-center justify-center rounded-lg bg-primar
 export default function DashboardPage() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useApi<Dashboard>("/dashboard");
-  const [month, setMonth] = useState(currentMonth());
-  const monthData = useApi<MonthAttendance>(`/attendance/me?month=${month}`);
   const myExit = useApi<{ id: number; status: string } | null>("/exits/mine");
   const thisYear = new Date().getFullYear();
   const holidaysThis = useApi<Holiday[]>(`/holidays?year=${thisYear}`);
@@ -106,15 +109,8 @@ export default function DashboardPage() {
   const approver = isApprover(user);
   const kpiCount = 2 + (approver ? 1 : 0) + (data.team ? 1 : 0) + (data.hr ? 3 : 0);
   const quota = data.balances.filter((b) => b.hasQuota);
-  const monthSummary = monthData.data?.summary;
-  const monthTotal = monthSummary ? monthSummary.onTime + monthSummary.late + monthSummary.halfDay + monthSummary.absent : 0;
-  const monthInsight = !monthSummary || monthTotal === 0
-    ? "No attendance recorded yet this month."
-    : (() => {
-        const onTimePct = Math.round((monthSummary.onTime / monthTotal) * 100);
-        const lateNote = monthSummary.late ? `, with ${monthSummary.late} late arrival${monthSummary.late === 1 ? "" : "s"}` : "";
-        return `Attendance is ${onTimePct}% on-time this month${lateNote}.`;
-      })();
+  const seesPayroll = hasRole(user, "FINANCE", "HR", "MANAGEMENT");
+  const bottomCount = 1 + (seesPayroll ? 1 : 0) + (data.hr ? 1 : 0);
   const nextPayslip = (() => {
     if (!data.latestPayslip) return null;
     const m = data.latestPayslip.month === 12 ? 1 : data.latestPayslip.month + 1;
@@ -173,33 +169,32 @@ export default function DashboardPage() {
         {data.hr && <KpiCard label="Late warnings this month" value={data.hr.lateWarningsThisMonth} icon={ShieldAlert} tone="red" href="/admin/late-warnings" />}
       </div>
 
-      {data.loan && (
-        <GlassCard title="Loan / salary advance" icon="wallet">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-slate-700">Outstanding balance: <strong>PKR {fmtMoney(data.loan.outstandingBalance)}</strong></p>
-            <Link href={`/requests/${data.loan.requestId}`} className="text-sm font-semibold text-primary hover:underline">View request</Link>
-          </div>
-        </GlassCard>
-      )}
-
-      <AttendanceAnalytics
-        month={month}
-        onMonthChange={setMonth}
-        summary={monthData.data?.summary ?? { onTime: 0, late: 0, halfDay: 0, absent: 0 }}
-        days={monthData.data?.days ?? []}
-        lateAfter={monthData.data?.rules.lateAfter ?? data.rules.lateAfter}
-        loading={monthData.loading && !monthData.data}
-      />
-
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <ComingUp nextHoliday={nextHoliday} today={data.today} canManageHolidays={hasRole(user, "HR")} />
-        <LeaveDoughnut balances={quota} />
+      <div className="grid items-start gap-5 xl:grid-cols-3">
+        <div className="xl:col-span-2"><AttendanceAnalytics /></div>
+        <ComingUp nextHoliday={nextHoliday} today={data.today} canManageHolidays={hasRole(user, "HR")} training={data.upcomingTraining} />
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
+        <LeaveDoughnut balances={quota} />
         <RequestsPanel rows={data.recent} />
+        <MyCalendar canManageHolidays={hasRole(user, "HR")} />
+      </div>
 
-        <div className="space-y-5">
+      <div className={`grid items-start gap-5 ${bottomCount === 1 ? "" : bottomCount === 2 ? "lg:grid-cols-2" : "lg:grid-cols-2 xl:grid-cols-3"}`}>
+        <RecentActivity rows={data.activity} orgEvents={data.hr?.events} />
+        {seesPayroll && <PayrollSummary canUpload={hasRole(user, "FINANCE")} />}
+        {data.hr && <EmployeeSnapshot data={data.hr} />}
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {data.loan && (
+          <GlassCard title="Loan / salary advance" icon="wallet">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-700">Outstanding balance: <strong>PKR {fmtMoney(data.loan.outstandingBalance)}</strong></p>
+              <Link href={`/requests/${data.loan.requestId}`} className="text-sm font-semibold text-primary hover:underline">View request</Link>
+            </div>
+          </GlassCard>
+        )}
           {approver && (
             <GlassCard
               title={
@@ -273,22 +268,6 @@ export default function DashboardPage() {
               <p className="text-sm text-slate-500">No pay slips uploaded yet. They are available by the {ordinal(data.rules.payslipsDueDay)} of each month.</p>
             )}
           </GlassCard>
-        </div>
-      </div>
-
-      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <RecentActivity rows={data.recent} />
-        <Link href="/attendance" className="group block">
-          <GlassCard title="This month" icon="chart" className="transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.12)]">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <TrendingUp className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <p className="text-sm leading-relaxed text-slate-700">{monthInsight}</p>
-              <Icon name="arrowRight" className="ml-auto h-4 w-4 shrink-0 self-center text-slate-300 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
-            </div>
-          </GlassCard>
-        </Link>
       </div>
       </div>
     </div>

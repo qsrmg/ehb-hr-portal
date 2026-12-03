@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Alert, Card, LinkButton, PageHeader, Spinner, Stat } from "@/components/ui";
 import { AttendanceTable, MonthPicker, type MonthData } from "@/components/AttendanceMonth";
 import { PolicyLink } from "@/components/PolicyLink";
@@ -13,7 +14,8 @@ type MyAttendance = MonthData & {
 };
 
 export default function AttendancePage() {
-  const [month, setMonth] = useState(currentMonth());
+  const requested = useSearchParams().get("month");
+  const [month, setMonth] = useState(requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : currentMonth());
   const { data, loading, error } = useApi<MyAttendance>(`/attendance/me?month=${month}`);
 
   return (

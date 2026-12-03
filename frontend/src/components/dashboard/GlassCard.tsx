@@ -10,16 +10,19 @@ import { Icon, type IconName } from "@/components/icons";
  * month") adds its own hover classes via `className` instead.
  */
 export function GlassCard({
-  title, icon, actions, children, className = "",
+  title, icon, actions, children, className = "", id,
 }: {
   title?: React.ReactNode;
   icon?: IconName;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** For linking straight to this card (e.g. /admin/finance#payroll-by-month). */
+  id?: string;
 }) {
   return (
     <section
+      id={id}
       className={`rounded-2xl border border-[#e5e7eb] bg-white/80 shadow-[0_10px_30px_rgba(37,99,235,0.08)] ring-1 ring-inset ring-white/60 backdrop-blur-sm ${className}`}
     >
       {(title || actions) && (

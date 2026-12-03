@@ -49,16 +49,17 @@ The demo dates follow the day you load the data, so load it on the day.
 
 1. **Dashboard.** The blue card **Waiting for your approval: 2 tasks**.
 2. Under *Waiting for your approval*, click **Approve** on Saif Munir Qureshi's casual leave. It is done in one click, and the card shows 1 task.
-3. Open **Approvals** → Saif Munir Qureshi's **Expense Claim**. Show the two lines and the attached receipt, then click **Approve**. Explain: "it now goes to Finance; every step is recorded and emailed."
+3. Open **Approvals** → Saif Munir Qureshi's **Expense Claim**. Show the two lines and the attached receipt, then click **Approve**. Explain: "it now goes to HR, then Finance; every step is recorded and emailed."
 4. **Team.** Hamza sees only his own team's attendance and leave.
 
 ## Part 3: HR (5 minutes), login `ayesha@ehb.demo`
 
-1. **Dashboard.** HR tiles: active employees, on leave today, late warnings.
-2. **Employees.** 15 people in 7 departments. Open **Sara Javed**: job fields, **grade**, **in current role since** and **on probation until**. Mention that CNIC and bank details are visible only to authorised HR.
-3. **Late warnings.** Kashif arrived late several times in a month (three or more raises a warning). HR is warned; nothing is deducted.
-4. **Leave types & quotas**, **Holiday calendar** and **Rules & settings**: "every quota, limit and day count is a setting HR can change without new development" (see DECISIONS.md).
-5. **Audit log.** Every change and every view of sensitive data, with who and when.
+1. **Dashboard.** HR tiles: active employees, on leave today, late warnings. Lower down, the **Employee snapshot** (each tile opens the Employees list filtered the same way) and **Payroll summary** (counts only: HR never sees salary totals).
+2. **Approvals** → Saif Munir Qureshi's **Expense Claim** → **Approve**. "HR has checked it; it now goes to Finance to approve and pay."
+3. **Employees.** 15 people in 7 departments. Open **Sara Javed**: job fields, **grade**, **in current role since** and **on probation until**. Mention that CNIC and bank details are visible only to authorised HR.
+4. **Late warnings.** Kashif arrived late several times in a month (three or more raises a warning). HR is warned; nothing is deducted.
+5. **Leave types & quotas**, **Holiday calendar** and **Rules & settings**: "every quota, limit and day count is a setting HR can change without new development" (see DECISIONS.md).
+6. **Audit log.** Every change and every view of sensitive data, with who and when.
 
 ## Part 4: Phase 2 in 5 minutes
 

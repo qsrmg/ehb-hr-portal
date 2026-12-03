@@ -71,17 +71,19 @@ export default function EmployeesPage() {
   const isHr = hasRole(user, "HR");
   const canSeeDueCount = hasRole(user, "HR", "MANAGEMENT", "FINANCE", "ADMIN");
   const dueCount = useApi<{ count: number }>(canSeeDueCount ? "/employees/probation-due-count" : null);
+  const search = useSearchParams();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("ACTIVE");
+  // ?status= and ?onLeave=today (e.g. from the dashboard's Employee snapshot) set the starting filters.
+  const [status, setStatus] = useState(["ACTIVE", "INACTIVE", "ALL"].includes(search.get("status") ?? "") ? search.get("status")! : "ACTIVE");
+  const [onLeaveToday, setOnLeaveToday] = useState(search.get("onLeave") === "today");
   const [departmentId, setDepartmentId] = useState("");
-  const { data, loading, error, reload } = useApi<Row[]>(`/employees?status=${status}&q=${encodeURIComponent(q)}${departmentId ? `&departmentId=${departmentId}` : ""}`);
+  const { data, loading, error, reload } = useApi<Row[]>(`/employees?status=${status}&q=${encodeURIComponent(q)}${departmentId ? `&departmentId=${departmentId}` : ""}${onLeaveToday ? "&onLeave=today" : ""}`);
   const depts = useApi<Dept[]>("/departments");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [newEmp, setNewEmp] = useState({ fullName: "", email: "", joiningDate: "", designation: "", departmentId: "" });
   const [createError, setCreateError] = useState<string | null>(null);
-  const search = useSearchParams();
   const hireId = Number(search.get("hire")) || null;
   const requisitionId = Number(search.get("requisition")) || null;
   const hireCtx = useApi<HireContext>(isHr && hireId && requisitionId ? `/hiring/requisitions/${requisitionId}` : null);
@@ -169,6 +171,12 @@ export default function EmployeesPage() {
           </div>
         }
       >
+        {onLeaveToday && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            Showing employees on approved leave today.
+            <Button variant="ghost" size="sm" onClick={() => setOnLeaveToday(false)}>Show everyone</Button>
+          </div>
+        )}
         {loading ? <Spinner /> : error ? <Alert>{error}</Alert> : (
           <Table head={["Code", "Name", "Department", "Manager", "Roles", "Joined", "Status"]} empty="No employees match.">
             {data?.map((e) => (

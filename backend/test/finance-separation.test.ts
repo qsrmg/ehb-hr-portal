@@ -93,8 +93,9 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
 
   test("only one Finance user: his own claim is not skipped, Management stands in for Finance", async () => {
     const requestId = await claim("bilal");
-    assert.deepEqual(await chain(requestId), ["Management", "Management (in place of Finance)"]);
+    assert.deepEqual(await chain(requestId), ["Management", "HR", "Management (in place of Finance)"]);
     assert.equal((await act("ceo", requestId)).status, 200);
+    assert.equal((await act("hr", requestId)).status, 200);
     // The CEO is the only Management user, so he may also take the stand-in step rather than leave it stuck.
     assert.equal((await act("ceo", requestId)).status, 200);
     assert.equal((await detail("bilal", requestId)).status, "APPROVED");
@@ -112,8 +113,9 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
 
   test("Bilal's claim goes to Sana for the Finance step; Bilal cannot approve, adjust or pay it", async () => {
     const requestId = await claim("bilal");
-    assert.deepEqual(await chain(requestId), ["Management", "Finance"]);
+    assert.deepEqual(await chain(requestId), ["Management", "HR", "Finance"]);
     await act("ceo", requestId);
+    await act("hr", requestId);
     assert.ok((await waitingFor("sana")).includes(requestId));
     assert.ok(!(await waitingFor("bilal")).includes(requestId));
     const lineId = (await detail("bilal", requestId)).expense.lines[0].id;
@@ -126,9 +128,11 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
 
   test("Sana reports to Bilal: Bilal approves as line manager, so he cannot also be Finance; Management stands in", async () => {
     const requestId = await claim("sana");
-    assert.deepEqual(await chain(requestId), ["Line Manager: Bilal Ahmed", "Management (in place of Finance)"]);
+    assert.deepEqual(await chain(requestId), ["Line Manager: Bilal Ahmed", "HR", "Management (in place of Finance)"]);
     await act("bilal", requestId);
     assert.ok(!(await waitingFor("bilal")).includes(requestId), "Bilal is not asked twice");
+    assert.equal((await act("bilal", requestId)).status, 403);
+    assert.equal((await act("hr", requestId)).status, 200);
     assert.equal((await act("bilal", requestId)).status, 403);
     assert.equal((await act("ceo", requestId)).status, 200);
     assert.equal((await detail("sana", requestId)).canAdjustLines, false, "line changes stay with Finance");
@@ -141,20 +145,22 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
     await hrAdds("nadia", "Nadia Shah", "Finance");
     await setRoles("nadia", ["FINANCE"]);
     const requestId = await claim("sana");
-    assert.deepEqual(await chain(requestId), ["Line Manager: Bilal Ahmed", "Finance"]);
+    assert.deepEqual(await chain(requestId), ["Line Manager: Bilal Ahmed", "HR", "Finance"]);
     await act("bilal", requestId);
+    await act("hr", requestId);
     assert.ok((await waitingFor("nadia")).includes(requestId));
     assert.ok(!(await waitingFor("bilal")).includes(requestId), "Bilal approved an earlier step");
     assert.ok(!(await waitingFor("sana")).includes(requestId), "the claimant");
     assert.equal((await detail("bilal", requestId)).canAct, false);
     assert.equal((await act("bilal", requestId)).status, 403);
-    assert.deepEqual(await askedToApprove(requestId), [id.bilal, id.nadia].sort(), "Bilal for the line-manager step, Nadia for Finance");
+    assert.deepEqual(await askedToApprove(requestId), [id.bilal, id.hr, id.nadia].sort(), "Bilal for the line-manager step, HR, then Nadia for Finance");
     assert.equal((await act("nadia", requestId)).status, 200);
   });
 
   test("reminders for the Finance step go only to eligible Finance users", async () => {
     const requestId = await claim("sana");
     await act("bilal", requestId);
+    await act("hr", requestId);
     await prisma.request.updateMany({ where: { status: "PENDING", id: { not: requestId } }, data: { status: "CANCELLED" } });
     await prisma.requestStep.updateMany({ where: { requestId, status: "PENDING" }, data: { pendingSince: new Date("2026-11-16T06:00:00+05:00"), lastReminderAt: null } });
     assert.equal(await sendDueReminders(new Date("2026-11-16T10:00:00+05:00")), 1);
@@ -167,9 +173,10 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
     await setRoles("sana", []); // Finance users now: Bilal and Nadia
     await setRoles("nadia", ["FINANCE", "MANAGEMENT"]);
     const requestId = await claim("bilal");
-    assert.deepEqual(await chain(requestId), ["Management", "Finance"], "at submission Nadia could still do Finance");
+    assert.deepEqual(await chain(requestId), ["Management", "HR", "Finance"], "at submission Nadia could still do Finance");
     assert.equal((await act("nadia", requestId)).status, 200, "Nadia approves as Management");
-    assert.deepEqual(await chain(requestId), ["Management", "Management (in place of Finance)"]);
+    assert.equal((await act("hr", requestId)).status, 200);
+    assert.deepEqual(await chain(requestId), ["Management", "HR", "Management (in place of Finance)"]);
     assert.ok(!(await waitingFor("nadia")).includes(requestId), "Nadia cannot approve the same claim twice");
     assert.equal((await act("nadia", requestId)).status, 403);
     assert.ok((await waitingFor("ceo")).includes(requestId));
@@ -180,8 +187,9 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
   test("other employees' claims: any eligible Finance user, once", async () => {
     await setRoles("nadia", ["FINANCE"]);
     const requestId = await claim("ali");
-    assert.deepEqual(await chain(requestId), ["Line Manager: Hamza Malik", "Finance"]);
+    assert.deepEqual(await chain(requestId), ["Line Manager: Hamza Malik", "HR", "Finance"]);
     await act("hamza", requestId);
+    await act("hr", requestId);
     assert.ok((await waitingFor("bilal")).includes(requestId));
     assert.ok((await waitingFor("nadia")).includes(requestId));
     assert.equal((await act("nadia", requestId)).status, 200);
@@ -192,8 +200,9 @@ describe("Finance step: not the claimant, not an earlier approver; otherwise Man
   test("with no Finance user at all besides the claimant and no other Management user, submission still works and nothing gets stuck", async () => {
     await setRoles("nadia", []);
     const requestId = await claim("bilal");
-    assert.deepEqual(await chain(requestId), ["Management", "Management (in place of Finance)"]);
+    assert.deepEqual(await chain(requestId), ["Management", "HR", "Management (in place of Finance)"]);
     await act("ceo", requestId);
+    await act("hr", requestId);
     assert.equal((await act("ceo", requestId)).status, 200);
   });
 });

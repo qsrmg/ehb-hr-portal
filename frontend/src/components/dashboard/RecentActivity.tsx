@@ -1,53 +1,73 @@
 import Link from "next/link";
-import { CheckCircle2, Clock, FileClock, XCircle } from "lucide-react";
+import { Bell, Building2 } from "lucide-react";
 import { Empty } from "@/components/ui";
 import { GlassCard } from "./GlassCard";
 import { fmtDateTime } from "@/lib/format";
 
-export type ActivityRow = { id: number; title: string; typeLabel: string; status: string; updatedAt: string };
+export type ActivityItem = { id: number; title: string; link: string | null; createdAt: string };
+export type OrgEvent = { id: number; label: string; at: string; link: string };
 
-const STATUS_VERB: Record<string, string> = {
-  PENDING: "submitted", APPROVED: "approved", REJECTED: "rejected", RETURNED: "returned", CANCELLED: "cancelled",
-};
-const STATUS_TONE: Record<string, { icon: typeof CheckCircle2; tile: string }> = {
-  PENDING: { icon: Clock, tile: "bg-sun/20 text-amber-700" },
-  RETURNED: { icon: Clock, tile: "bg-orange-50 text-orange-700" },
-  APPROVED: { icon: CheckCircle2, tile: "bg-emerald-50 text-emerald-700" },
-  REJECTED: { icon: XCircle, tile: "bg-red-50 text-red-700" },
-  CANCELLED: { icon: FileClock, tile: "bg-slate-100 text-slate-500" },
-};
-
-/** The employee's own most recent request activity — the same real rows the full "My requests" table uses
- * (see RequestsPanel), restyled as a compact timeline strip. No step here is invented: there is no tracked
- * event for a pay slip download, so that kind of line never appears. */
-export function RecentActivity({ rows }: { rows: ActivityRow[] }) {
+function Row({ icon, tile, title, at, href }: { icon: React.ReactNode; tile: string; title: string; at: string; href: string | null }) {
+  const body = (
+    <>
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tile}`}>{icon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-charcoal">{title}</p>
+        <p className="text-xs text-slate-500">{fmtDateTime(at)}</p>
+      </div>
+    </>
+  );
   return (
-    <GlassCard title="Recent activity" icon="eye" actions={<Link href="/requests" className="text-sm font-semibold text-accent hover:underline">All requests</Link>}>
+    <li>
+      {href ? (
+        <Link href={href} className="flex items-center gap-3 rounded-lg px-1 py-2.5 hover:bg-slate-50">{body}</Link>
+      ) : (
+        <div className="flex items-center gap-3 px-1 py-2.5">{body}</div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Recent activity: the user's own notifications (approvals, returns, pay slips ready, payments) — never anyone
+ * else's. HR also gets organisation events (employee added or imported, pay slips uploaded, policy uploaded),
+ * which the API sends to HR only, as fixed labels with no amounts. "View all" opens Notifications; HR also gets
+ * the Audit log.
+ */
+export function RecentActivity({ rows, orgEvents }: { rows: ActivityItem[]; orgEvents?: OrgEvent[] }) {
+  return (
+    <GlassCard
+      title="Recent activity"
+      icon="eye"
+      actions={
+        <>
+          {orgEvents && <Link href="/admin/audit" className="text-sm font-semibold text-accent hover:underline">Audit log</Link>}
+          <Link href="/notifications" className="text-sm font-semibold text-accent hover:underline">View all</Link>
+        </>
+      }
+    >
       {rows.length === 0 ? (
-        <Empty>No recent activity yet.</Empty>
+        <Empty>No activity yet.</Empty>
       ) : (
         <ul className="divide-y divide-slate-100">
-          {rows.slice(0, 3).map((r) => {
-            const tone = STATUS_TONE[r.status] ?? STATUS_TONE.PENDING;
-            const Icon = tone.icon;
-            return (
-              <li key={r.id}>
-                <Link href={`/requests/${r.id}`} className="group flex items-center gap-3 py-2.5 first:pt-0 last:pb-0 hover:bg-slate-50">
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone.tile}`}>
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-charcoal">
-                      {r.typeLabel} {STATUS_VERB[r.status] ?? r.status.toLowerCase()}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">{r.title}</p>
-                  </div>
-                  <span className="shrink-0 text-xs text-slate-400">{fmtDateTime(r.updatedAt)}</span>
-                </Link>
-              </li>
-            );
-          })}
+          {rows.slice(0, 4).map((n) => (
+            <Row key={n.id} icon={<Bell className="h-4 w-4" aria-hidden="true" />} tile="bg-blue-50 text-primary" title={n.title} at={n.createdAt} href={n.link} />
+          ))}
         </ul>
+      )}
+      {orgEvents && (
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Organisation</div>
+          {orgEvents.length === 0 ? (
+            <p className="text-sm text-slate-500">No organisation events yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {orgEvents.slice(0, 3).map((e) => (
+                <Row key={e.id} icon={<Building2 className="h-4 w-4" aria-hidden="true" />} tile="bg-violet-50 text-violet-700" title={e.label} at={e.at} href={e.link} />
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </GlassCard>
   );

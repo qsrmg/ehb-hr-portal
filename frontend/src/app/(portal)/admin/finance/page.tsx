@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ClipboardList, FileSpreadsheet, LogOut, Plane, Receipt, Wallet } from "lucide-react";
 import { Alert, Badge, LinkButton, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
 import { GlassCard } from "@/components/dashboard/GlassCard";
@@ -42,7 +43,14 @@ type PayrollMonth = {
 
 /** One month's payroll: totals (Finance/Management), issued vs missing, and a department breakdown. */
 function PayrollByMonth() {
-  const [selected, setSelected] = useState("");
+  // ?year=&month= (e.g. from the dashboard's Payroll summary) preselects a month.
+  const search = useSearchParams();
+  const qy = Number(search.get("year"));
+  const qm = Number(search.get("month"));
+  const [selected, setSelected] = useState(qy >= 2000 && qm >= 1 && qm <= 12 ? `${qy}-${String(qm).padStart(2, "0")}` : "");
+  useEffect(() => {
+    if (window.location.hash === "#payroll-by-month") document.getElementById("payroll-by-month")?.scrollIntoView({ block: "start" });
+  }, []);
   const { data, loading, error } = useApi<PayrollMonth>(`/finance/payroll${selected ? `?year=${selected.slice(0, 4)}&month=${Number(selected.slice(5))}` : ""}`);
   const key = (m: { year: number; month: number }) => `${m.year}-${String(m.month).padStart(2, "0")}`;
   const options = data ? [...new Map([data, ...data.months].map((m) => [key(m), m])).values()].sort((a, b) => key(b).localeCompare(key(a))) : [];
@@ -50,6 +58,7 @@ function PayrollByMonth() {
 
   return (
     <GlassCard
+      id="payroll-by-month"
       title="Payroll by month"
       actions={
         data && (

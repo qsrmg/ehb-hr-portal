@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
-import { minutesToHm, MONTHS, parseMonth, toDate, todayYmd } from "../lib/dates.js";
+import { minutesToHm, MONTHS, parseMonth, toDate, todayYmd, ymd } from "../lib/dates.js";
+import type { Prisma } from "../generated/prisma/client.js";
 import { currentUser, hasRole, requireAuth } from "../middleware/auth.js";
 import { monthlyAttendance } from "../services/attendance.js";
 import { balancesFor } from "../services/leave.js";
@@ -11,6 +12,50 @@ import { outstandingBalance, outstandingLoan } from "../services/loans.js";
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
+
+const onLeaveTodayWhere = (today: string): Prisma.EmployeeWhereInput => ({
+  requests: { some: { status: "APPROVED", leaveRequest: { startDate: { lte: toDate(today) }, endDate: { gte: toDate(today) } } } },
+});
+
+/**
+ * HR only: a short feed of organisation events from the audit log — an employee added or imported, a month's
+ * pay slips uploaded, a policy uploaded. Each line is a fixed label with a name or month; nothing else from
+ * the audit entry (amounts, unmatched rows, settings) is passed on.
+ */
+async function organisationEvents() {
+  const rows = await prisma.auditLog.findMany({
+    where: {
+      OR: [
+        { entity: "Employee", action: { in: ["CREATE", "IMPORT"] } },
+        { entity: "Payroll", action: "IMPORT" },
+        { entity: "Document", action: "CREATE" },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+  const ids = (entity: string) => rows.filter((r) => r.entity === entity && r.entityId).map((r) => Number(r.entityId));
+  const [employees, documents] = await Promise.all([
+    prisma.employee.findMany({ where: { id: { in: ids("Employee") } }, select: { id: true, fullName: true } }),
+    prisma.document.findMany({ where: { id: { in: ids("Document") }, category: "POLICY" }, select: { id: true, title: true } }),
+  ]);
+  const events: { id: number; label: string; at: Date; link: string }[] = [];
+  for (const r of rows) {
+    const d = (r.details ?? {}) as { created?: number; year?: number; month?: number };
+    if (r.entity === "Employee" && r.action === "CREATE") {
+      const e = employees.find((x) => x.id === Number(r.entityId));
+      if (e) events.push({ id: r.id, label: `Employee added: ${e.fullName}`, at: r.createdAt, link: `/admin/employees/${e.id}` });
+    } else if (r.entity === "Employee") {
+      if (d.created) events.push({ id: r.id, label: `${d.created} employee${d.created === 1 ? "" : "s"} imported`, at: r.createdAt, link: "/admin/employees" });
+    } else if (r.entity === "Payroll") {
+      if (d.year && d.month) events.push({ id: r.id, label: `Pay slips uploaded: ${MONTHS[d.month - 1]} ${d.year}`, at: r.createdAt, link: "/admin/payroll" });
+    } else {
+      const doc = documents.find((x) => x.id === Number(r.entityId));
+      if (doc) events.push({ id: r.id, label: `Policy uploaded: ${doc.title}`, at: r.createdAt, link: "/policies" });
+    }
+  }
+  return events.slice(0, 5);
+}
 
 /** Today's in-time, this month's attendance, leave balances, pending requests and approval tasks in one call. */
 dashboardRouter.get("/", async (req, res) => {
@@ -48,14 +93,29 @@ dashboardRouter.get("/", async (req, res) => {
   ]);
   const stepLabel = (r: (typeof recent)[number]) => (r.status === "PENDING" ? r.steps.find((s) => s.order === r.currentStep)?.label ?? null : null);
 
+  const [upcomingTraining, notifications] = await Promise.all([
+    prisma.trainingRequest.findFirst({
+      where: { startDate: { gte: toDate(today) }, request: { employeeId: user.id, status: "APPROVED" } },
+      orderBy: { startDate: "asc" },
+      select: { requestId: true, programmeTitle: true, startDate: true },
+    }),
+    prisma.notification.findMany({ where: { employeeId: user.id }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, title: true, link: true, createdAt: true } }),
+  ]);
+
   let hr = null;
   if (hasRole(user, "HR")) {
-    const [lateWarnings, employees, onLeaveToday] = await Promise.all([
+    const [lateWarnings, employees, inactiveEmployees, onLeaveToday, orgEvents] = await Promise.all([
       prisma.lateWarning.count({ where: { year, month } }),
       prisma.employee.count({ where: { status: "ACTIVE" } }),
-      prisma.leaveRequest.count({ where: { startDate: { lte: toDate(today) }, endDate: { gte: toDate(today) }, request: { status: "APPROVED" } } }),
+      prisma.employee.count({ where: { status: "INACTIVE" } }),
+      // People, not leave requests: one person with two overlapping approved requests counts once.
+      prisma.employee.count({ where: onLeaveTodayWhere(today) }),
+      organisationEvents(),
     ]);
-    hr = { lateWarningsThisMonth: lateWarnings, activeEmployees: employees, onLeaveToday };
+    hr = {
+      lateWarningsThisMonth: lateWarnings, activeEmployees: employees, onLeaveToday,
+      inactiveEmployees, totalEmployees: employees + inactiveEmployees, events: orgEvents,
+    };
   }
 
   // Line Manager (and anyone else with direct reports, short of HR's own company-wide figure above): how
@@ -87,7 +147,12 @@ dashboardRouter.get("/", async (req, res) => {
       id: r.id, title: r.title, type: r.type, typeLabel: TYPE_LABELS[r.type], status: r.status, createdAt: r.createdAt,
       currentStepLabel: r.status === "PENDING" ? r.steps.find((s) => s.order === r.currentStep)?.label ?? null : null,
     })),
-    recent: recent.map((r) => ({ id: r.id, title: r.title, type: r.type, typeLabel: TYPE_LABELS[r.type], status: r.status, updatedAt: r.updatedAt, currentStepLabel: stepLabel(r) })),
+    recent: recent.map((r) => ({
+      id: r.id, title: r.title, type: r.type, typeLabel: TYPE_LABELS[r.type], status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt,
+      currentStepLabel: stepLabel(r), inProgress: r.status === "PENDING" && r.currentStep > 0,
+    })),
+    upcomingTraining: upcomingTraining ? { requestId: upcomingTraining.requestId, title: upcomingTraining.programmeTitle, startDate: ymd(upcomingTraining.startDate) } : null,
+    activity: notifications,
     rules: {
       lateAfter: settings["attendance.lateAfter"],
       payslipsDueDay: Number(settings["payroll.availableByDay"]),

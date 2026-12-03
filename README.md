@@ -141,6 +141,20 @@ One command runs every browser test (design screenshots, a no-dead-links click-t
 - **Misrepresentation or misuse:** Finance or HR can withdraw the facility with a note; the amount already owed stays recoverable.
 - **On exit:** an outstanding balance is pre-filled into the final settlement, the same pattern as an unsettled travel advance.
 
+## Dashboard widgets
+
+Below the greeting and KPI cards, every widget shows only real data, and says so plainly when there is none (for example "No data since 6 Nov 2026" when attendance has not been imported since then).
+
+- **Attendance analytics** (everyone, own data): This month, Last month, This year, or any month from the picker. A status donut with counts and percentages, and the **attendance rate** = (on time + late + half day) ÷ (those + absent); leave and travel are shown but not counted in the rate. **Check-in, last 7 working days**: the user's own days, grey "No data" where nothing is imported. No company-wide trend.
+- **Upcoming** (everyone): the next public holiday and the user's own next approved training, each with days left; upcoming team leave for Line Managers, HR and Management. "View all" (the holiday calendar) for HR only. There is no announcements module, so no HR notices.
+- **Leave balance** (everyone, own): donut (Annual Leave in the centre) and every leave type that applies to the user; "Details" opens Leave.
+- **My requests** (everyone, own): request, type, date submitted and status (Pending, In progress once a step is approved, Approved, and so on); each row opens the request; "View all" opens My requests.
+- **My calendar** (everyone, own): today, public holidays, own leave (approved solid, pending dashed). A leave day opens Leave, a holiday opens the holiday calendar (HR only; not a link for others), any other day opens Attendance for that month.
+- **Recent activity**: the user's own notifications. HR also sees organisation events (employee added or imported, pay slips uploaded for a month, policy uploaded) as fixed labels with no amounts; the API sends these to HR only. "View all" opens Notifications; HR also gets the Audit log.
+- **Payroll summary** (Finance, HR, Management; hidden for everyone else): month selector (opens on the latest uploaded month if this month has none), Employees / Processed / Pending. The PKR total is shown to Finance and Management only; HR sees counts. "Upload pay slips" (Finance) and "Payroll by month" (Finance, HR, Management), which opens that month on the Finance dashboard.
+- **Employee snapshot** (HR only): Total, Active, On leave today, Inactive; each tile opens the Employees list filtered the same way (`?status=` and `?onLeave=today`).
+- Waiting for your approval, Pay slips, Loan and Exit sit in a row below. "On leave today" counts people, not leave requests.
+
 ## Expense claims
 
 - **Approval chain:** Line Manager, then HR, then Finance. Claims above *Expense: Management also approves above* (off by default) add a Management step before Finance. A Head of Department's own claim, or a claim from someone with no Line Manager, goes Management → HR → Finance. The Head of Department is not a step.
