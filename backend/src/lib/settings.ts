@@ -101,7 +101,10 @@ export const SETTING_DEFAULTS = {
   "loan.lineManagerOnFirstRequestOnly": { value: "0", label: "Only require Line Manager approval on an employee's first loan/advance request (later ones skip straight to Finance)", boolean: true },
   // Code of Conduct §19 (Employment of Relatives). See DECISIONS.md.
   "relatives.reminderEnabled": { value: "0", label: "Remind employees who have not yet confirmed their relatives declaration", boolean: true },
-} as const satisfies Record<string, { value: string; label: string; optional?: boolean; text?: boolean; boolean?: boolean; role?: boolean; list?: readonly string[]; hint?: string }>;
+  // Reporting line: the one employee who has no Line Manager (services/reportingLine.ts). Empty = not chosen
+  // yet, and the "CEO has no Line Manager" rule is not applied until HR chooses.
+  "org.ceoEmployeeId": { value: "", label: "Chief Executive Officer (CEO): the one employee who has no Line Manager", optional: true, employee: true, hint: "Empty = not chosen yet; the CEO rule then does not apply" },
+} as const satisfies Record<string, { value: string; label: string; optional?: boolean; text?: boolean; boolean?: boolean; role?: boolean; employee?: boolean; list?: readonly string[]; hint?: string }>;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 
@@ -112,6 +115,8 @@ export const settingHint = (key: SettingKey) => (SETTING_DEFAULTS[key] as { hint
 export const isTextSetting = (key: SettingKey) => "text" in SETTING_DEFAULTS[key];
 /** Settings that are an on/off switch, stored as "1" or "0" rather than shown as a number. */
 export const isBooleanSetting = (key: SettingKey) => "boolean" in SETTING_DEFAULTS[key];
+/** Settings whose value is an employee (their id), or empty. */
+export const isEmployeeSetting = (key: SettingKey) => "employee" in SETTING_DEFAULTS[key];
 /** Settings whose value must be one of the Role enum names, or empty. */
 export const isRoleSetting = (key: SettingKey) => "role" in SETTING_DEFAULTS[key];
 /** Settings whose value is a comma-separated list drawn from a fixed set of codes, or empty. */

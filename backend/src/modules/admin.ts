@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { audit } from "../lib/audit.js";
 import {
-  FINANCE_SETTING_PREFIXES, getSettings, isBooleanSetting, isOptionalSetting, isRoleSetting, isTextSetting, listSettingValues, ROLE_VALUES, SETTING_DEFAULTS, settingHint, type SettingKey,
+  FINANCE_SETTING_PREFIXES, getSettings, isBooleanSetting, isEmployeeSetting, isOptionalSetting, isRoleSetting, isTextSetting, listSettingValues, ROLE_VALUES, SETTING_DEFAULTS, settingHint, type SettingKey,
 } from "../lib/settings.js";
 import { toDate, ymd } from "../lib/dates.js";
 import { HttpError } from "../middleware/error.js";
@@ -47,7 +47,7 @@ adminRouter.get("/settings", requireRole("HR", "FINANCE"), async (req, res) => {
   res.json(
     Object.entries(SETTING_DEFAULTS)
       .filter(([key]) => editableBy(user, key))
-      .map(([key, def]) => ({ key, label: def.label, value: values[key as SettingKey], default: def.value, optional: isOptionalSetting(key as SettingKey), boolean: isBooleanSetting(key as SettingKey), hint: settingHint(key as SettingKey) })),
+      .map(([key, def]) => ({ key, label: def.label, value: values[key as SettingKey], default: def.value, optional: isOptionalSetting(key as SettingKey), boolean: isBooleanSetting(key as SettingKey), employee: isEmployeeSetting(key as SettingKey), hint: settingHint(key as SettingKey) })),
   );
 });
 
@@ -72,6 +72,16 @@ adminRouter.put("/settings", requireRole("HR", "FINANCE"), async (req, res) => {
     const list = listSettingValues(key as SettingKey);
     if (emptyAllowed) {
       // Empty is always the safe "off" state; no further validation.
+    } else if (isEmployeeSetting(key as SettingKey)) {
+      // The CEO: an active employee who has no Line Manager (the reporting-line rule this setting switches on).
+      // Checked only when it changes, so an unrelated save never fails on it.
+      if (before[key as SettingKey] !== value) {
+        const chosen = /^\d+$/.test(value)
+          ? await prisma.employee.findUnique({ where: { id: Number(value) }, select: { fullName: true, status: true, manager: { select: { fullName: true } } } })
+          : null;
+        if (!chosen || chosen.status !== "ACTIVE") throw new HttpError(400, `${SETTING_DEFAULTS[key as SettingKey].label}: choose an active employee, or leave it empty`);
+        if (chosen.manager) throw new HttpError(400, `${chosen.fullName} reports to ${chosen.manager.fullName}. The CEO has no Line Manager: remove it on their Employment card first, then choose them here.`);
+      }
     } else if (isRoleSetting(key as SettingKey)) {
       if (!(ROLE_VALUES as readonly string[]).includes(value)) throw new HttpError(400, `${SETTING_DEFAULTS[key as SettingKey].label}: use one of ${ROLE_VALUES.join(", ")}, or leave it empty`);
     } else if (list) {

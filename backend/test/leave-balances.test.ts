@@ -168,6 +168,7 @@ describe("balances recalculate when HR changes a joining date or a quota", () =>
   });
 
   test("other HR edits do not trigger a recalculation", async () => {
+    await prisma.designation.create({ data: { name: "Senior Engineer" } }); // designations must be on HR's list
     const res = await api.call(hrToken, "PATCH", `/employees/${people.employee.id}`, { designation: "Senior Engineer" });
     assert.equal(res.data.leaveRecalculated, null);
   });

@@ -670,7 +670,8 @@ hiringRouter.post("/requisitions/:id/candidates", requireRole("HR"), hiringUploa
         name: text("Give the candidate's name"), email: z.string().trim().email("Enter a valid email").optional().or(z.literal("").transform(() => undefined)),
         phone: optText, note: optText,
         // Code of Conduct §19: who referred this candidate, if anyone — separate from a declared relative.
-        referredById: z.coerce.number().int().optional(),
+        // The form sends "" for "nobody"; without this it became employee id 0 and the save failed.
+        referredById: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().positive().optional()),
       }),
       req.body,
     );

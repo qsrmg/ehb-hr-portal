@@ -244,6 +244,9 @@ describe("Manpower Requisition and internal jobs", () => {
     assert.equal(kamal.managerId, id.hamza);
     assert.equal(kamal.designation, "Backend Developer");
     assert.equal(ymd(kamal.roleSince!), day(14));
+    // A position title not yet on HR's designation list joins it automatically, and the addition is audited.
+    const listed = await prisma.designation.findUniqueOrThrow({ where: { name: "Backend Developer" } });
+    assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Designation", entityId: String(listed.id), action: "CREATE" } }));
     const draft = await prisma.requisition.findUniqueOrThrow({ where: { id: hired.data.draftReplacementId } });
     assert.equal(draft.status, "DRAFT");
     assert.equal(draft.requestId, null, "not submitted");

@@ -279,6 +279,31 @@ record, built only from data the portal already captures — no new approval cha
   in a public path. Every HR list view or download is logged `VIEW_SENSITIVE`; the employee's own read is
   not.
 
+## Designations
+
+HR keeps a list of designations (job titles) under *Employees → Designations*. HR only; Admin and other roles cannot see or change it.
+
+- **Employees keep their designation as text**, so every page, letter and pay slip that shows it is unchanged. The list is what HR's forms offer and what the server checks.
+- **Add employee and the employee record** offer a dropdown of active designations. A value that is not on the list is refused with a message saying so. An employee's existing designation can be saved unchanged even if it is no longer on the list.
+- **Rename** updates every employee who holds the designation in the same step. **Deactivate** stops offering it; employees who hold it keep it. A designation someone holds cannot be deleted.
+- **Excel import:** a row whose designation is not on the list (or is inactive) is skipped and reported, with the designation named; nothing is added to the list.
+- **Hiring:** when someone is hired or moved into a requisition whose position title is not on the list yet, the title is added automatically.
+- **Audit:** every addition (including automatic ones from hiring), rename, deactivation and deletion is in the audit log.
+- **Existing data:** the migration adds every designation already in use, merging spellings that differ only in case or spaces.
+
+## Line Manager and the reporting line
+
+HR changes an employee's department, Line Manager, designation and grade on the **Employment** card of their record (HR only), with its own Save. Beside it, a **Reporting line** panel shows everyone above the employee up to the CEO, and their direct reports.
+
+- **Rules**, on every path that sets a manager (Employment card, the general employee edit, Add employee, the Excel import, a hiring internal move): nobody is their own Line Manager; the Line Manager must be active; no loops (the new manager may not report to the employee, directly or through others); the CEO has no Line Manager. HR chooses the CEO under *Settings → Organisation*; until then that rule does not apply.
+- **Searchable picker:** type a name, code or designation. People in the employee's own team are shown but cannot be chosen, with the reason.
+- **Confirmation:** a department, Line Manager or grade change shows what will happen before it is saved.
+- **Pending approvals:** by default, the employee's pending and waiting *Line Manager* approval steps, and an open exit clearance *Line Manager* card, move to the new manager. HR can untick this. HOD steps, role steps (HR, Finance…), requests the new manager has already approved a step of (or has another step on), and manpower requisitions stay where they are; the confirmation lists each with the reason.
+- **Roles:** the new manager gets the Line Manager role if they lack it. No role is ever removed automatically.
+- **Notifications** (in-app and email, no request details): for a Line Manager change, the employee, the new and the old manager; for a department change, the employee and their Line Manager. A grade change is recorded in the audit log only.
+- **Audit:** a dedicated "Line Manager changed" entry (from, to, approvals moved and kept, clearance card, role granted), plus the usual record update.
+- **Import:** a manager link that breaks a rule is reported (the employee is still created) and can be set on the Employment card.
+
 ## Probation confirmation
 
 An employee no longer becomes confirmed automatically once their probation end date passes.

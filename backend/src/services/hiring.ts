@@ -10,6 +10,8 @@ import { hasRole, type AuthUser } from "../middleware/auth.js";
 import { FINANCE_STEP } from "./expenses.js";
 import { bandFor, ratingScale } from "./performance.js";
 import type { StepSpec } from "./approvals.js";
+import { ensureDesignation } from "../modules/designations.js";
+import { afterManagerChange, assertManagerAllowed } from "./reportingLine.js";
 import type { ApplicationStage, Prisma, RequisitionStatus } from "../generated/prisma/client.js";
 
 type Tx = Prisma.TransactionClient;
@@ -302,10 +304,14 @@ export async function moveInternally(applicationId: number, effectiveDate: strin
   const emp = app.employee!;
   const r = app.requisition;
   const before = { departmentId: emp.departmentId, managerId: emp.managerId, designation: emp.designation, grade: emp.grade };
+  // The position's reporting manager must pass the reporting-line rules (no loop, active, not the CEO's).
+  if (r.reportsToId !== emp.managerId) await assertManagerAllowed(emp.id, r.reportsToId);
+  // The position title joins HR's designation list if it is not on it yet (audited), so the move is never blocked.
+  const designation = await ensureDesignation(prisma, r.title, actor.id, { requisitionId: r.id, applicationId: app.id });
   const draft = await prisma.$transaction(async (tx) => {
     await tx.employee.update({
       where: { id: emp.id },
-      data: { departmentId: r.departmentId, managerId: r.reportsToId, designation: r.title, grade: r.grade ?? emp.grade, roleSince: toDate(effectiveDate), employmentType: r.employmentType },
+      data: { departmentId: r.departmentId, managerId: r.reportsToId, designation, grade: r.grade ?? emp.grade, roleSince: toDate(effectiveDate), employmentType: r.employmentType },
     });
     await tx.jobApplication.update({ where: { id: app.id }, data: { stage: "HIRED", hiredEmployeeId: emp.id } });
     await tx.applicationEvent.create({ data: { applicationId: app.id, stage: "HIRED", note: `Internal move effective ${effectiveDate}`, byId: actor.id } });
@@ -319,7 +325,11 @@ export async function moveInternally(applicationId: number, effectiveDate: strin
       },
     });
   });
-  await audit(actor.id, "INTERNAL_MOVE", "Employee", emp.id, { requisitionId: r.id, from: before, to: { departmentId: r.departmentId, managerId: r.reportsToId, designation: r.title }, effectiveDate });
+  // Pending Line Manager approvals follow the employee to the new manager, as on HR's Employment card. No
+  // separate reporting-line notification: the move already tells the employee (hired) and the old manager
+  // (draft replacement), and the new manager is the position's reporting manager, who approved the requisition.
+  if (r.reportsToId !== before.managerId) await afterManagerChange(emp.id, before.managerId, r.reportsToId, actor.id, { moveApprovals: true, source: "internal move" });
+  await audit(actor.id, "INTERNAL_MOVE", "Employee", emp.id, { requisitionId: r.id, from: before, to: { departmentId: r.departmentId, managerId: r.reportsToId, designation }, effectiveDate });
   await notifyApplicant(app, r.title, "HIRED");
   if (draft) {
     await notify(

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Card, Field, Input, PageHeader, Spinner, Switch } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, PageHeader, Select, Spinner, Switch } from "@/components/ui";
 import { PolicyLink, type PolicyTopic } from "@/components/PolicyLink";
 import { put } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 
-type Setting = { key: string; label: string; value: string; default: string; boolean: boolean; hint: string | null };
+type Setting = { key: string; label: string; value: string; default: string; boolean: boolean; employee?: boolean; hint: string | null };
+type Person = { id: number; fullName: string; code: string; designation: string | null };
 
 const FIELD_LABEL_CLASS = "mb-1 block min-h-10 text-sm font-medium text-body";
 /** "Default:" only when there is one to show (several settings default to empty = off). */
@@ -26,12 +27,15 @@ const GROUPS: { title: string; prefixes: string[]; topic?: PolicyTopic }[] = [
   { title: "Activity monitoring", prefixes: ["activity."] },
   { title: "Tasks", prefixes: ["tasks."] },
   { title: "Relatives", prefixes: ["relatives."], topic: "code_of_conduct" },
+  { title: "Organisation", prefixes: ["org."] },
 ];
 
 function SettingsForm({ settings, onSaved }: { settings: Setting[]; onSaved: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(settings.map((s) => [s.key, s.value])));
   const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Employee settings (the CEO) pick from the active employees.
+  const people = useApi<Person[]>(settings.some((s) => s.employee) ? "/employees?status=ACTIVE" : null);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +69,11 @@ function SettingsForm({ settings, onSaved }: { settings: Setting[]; onSaved: () 
               <Field key={s.key} label={s.label} hint={hintFor(s)} labelClassName={FIELD_LABEL_CLASS}>
                 {s.boolean ? (
                   <Switch checked={values[s.key] === "1"} onChange={(v) => setValues({ ...values, [s.key]: v ? "1" : "0" })} />
+                ) : s.employee ? (
+                  <Select value={values[s.key] ?? ""} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })}>
+                    <option value="">Not chosen</option>
+                    {people.data?.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.code}){p.designation ? `, ${p.designation}` : ""}</option>)}
+                  </Select>
                 ) : (
                   <Input value={values[s.key] ?? ""} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })} />
                 )}

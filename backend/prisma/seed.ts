@@ -193,6 +193,10 @@ async function main() {
     });
   }
 
+  // HR's designation list: every designation the seeded employees hold.
+  const held = await prisma.employee.findMany({ where: { designation: { not: null } }, select: { designation: true }, distinct: ["designation"] });
+  await prisma.designation.createMany({ data: held.map((e) => ({ name: e.designation! })), skipDuplicates: true });
+
   console.log(`Seeded ${all.length} employees. Password for all demo accounts: ${PASSWORD}`);
 }
 

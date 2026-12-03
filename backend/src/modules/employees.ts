@@ -19,6 +19,8 @@ import { internshipHistory } from "../services/hiring.js";
 import { createQualification, deleteQualification, listQualifications, qualificationDocument, updateQualification } from "../services/qualifications.js";
 import { createDocument, deleteDocument, documentFile, listDocuments, setDocumentVerified } from "../services/employeeDocuments.js";
 import { rescanEmployee } from "../services/relatives.js";
+import { activeDesignationName, ensureDesignation, resolveDesignation } from "./designations.js";
+import { afterManagerChange, assertManagerAllowed, ceoEmployeeId, managersAbove, notifyEmploymentChange, planManagerChange, subtreeIds, type ManagerChangeResult } from "../services/reportingLine.js";
 import type { Employee, Prisma } from "../generated/prisma/client.js";
 
 export const employeesRouter = Router();
@@ -257,8 +259,12 @@ employeesRouter.post("/", requireRole("HR"), async (req, res) => {
   const user = currentUser(req);
   const input = parseHrBody(req.body);
   if (!input.email || !input.fullName || !input.joiningDate) throw new HttpError(400, "Email, full name and joining date are required");
-  if (input.managerId) await assertEmployee(input.managerId);
+  await assertManagerAllowed(null, input.managerId);
   const hireContext = input.applicationId ? await externalHireContext(input.applicationId) : null;
+  // Designation must be on HR's list; hiring into a requisition whose title is not on it yet adds the title.
+  input.designation = hireContext && input.designation && input.designation.trim().toLowerCase() === hireContext.requisition.title.trim().toLowerCase()
+    ? await ensureDesignation(prisma, input.designation, user.id, { requisitionId: hireContext.requisitionId, applicationId: input.applicationId })
+    : await resolveDesignation(input.designation);
   const code = await nextEmployeeCode(Number(input.joiningDate.slice(0, 4)));
   const created = await prisma.employee
     .create({
@@ -274,6 +280,8 @@ employeesRouter.post("/", requireRole("HR"), async (req, res) => {
     })
     .catch(uniqueError);
   await audit(user.id, "CREATE", "Employee", created.id, { code, ...(input.applicationId ? { applicationId: input.applicationId } : {}) });
+  // The manager gets the Line Manager role if missing, and the "Line Manager changed" audit entry (nothing to move yet).
+  if (created.managerId) await afterManagerChange(created.id, null, created.managerId, user.id, { moveApprovals: true, source: "Add employee" });
   if (input.applicationId && hireContext) {
     const app = hireContext;
     await prisma.$transaction((tx) => hiredExternally(tx, input.applicationId!, created.id, user.id));
@@ -285,31 +293,127 @@ employeesRouter.post("/", requireRole("HR"), async (req, res) => {
   res.status(201).json({ ...present(created, user), initialPassword: env.DEFAULT_PASSWORD });
 });
 
-async function assertEmployee(id: number) {
-  if (!(await prisma.employee.findUnique({ where: { id }, select: { id: true } }))) throw new HttpError(400, "Selected manager does not exist");
+/**
+ * HR's save of an employee record, shared by the general edit (PATCH /:id) and the Employment card
+ * (PUT /:id/employment). A new Line Manager must pass the reporting-line rules (services/reportingLine.ts);
+ * pending Line Manager approvals then move with it unless HR opts out. Manager and department changes are
+ * notified (employee, new and old manager); every change, grade included, is in the audit log.
+ */
+async function saveEmployee(id: number, input: z.infer<typeof hrEmployeeSchema>, user: AuthUser, opts: { moveApprovals: boolean; source: string }) {
+  const before = await prisma.employee.findUnique({ where: { id }, include: { manager: { select: { id: true, fullName: true } }, department: { select: { name: true } } } });
+  if (!before) throw new HttpError(404, "Employee not found");
+  input.designation = await resolveDesignation(input.designation, before.designation);
+  const managerChanged = input.managerId !== undefined && input.managerId !== before.managerId;
+  const departmentChanged = input.departmentId !== undefined && input.departmentId !== before.departmentId;
+  if (managerChanged) await assertManagerAllowed(id, input.managerId);
+  const data = toDbFields(input);
+  const { manager: _m, department: _d, ...beforeRow } = before;
+  const updated = await prisma.employee.update({ where: { id }, data, include: withRelations }).catch(uniqueError);
+  // A new joining date changes the pro-rated leave entitlement.
+  const joiningChanged = input.joiningDate !== undefined && input.joiningDate !== ymd(before.joiningDate);
+  const leaveRecalculated = joiningChanged ? await recalculateEntitlements({ employeeId: id }) : null;
+  await audit(user.id, "UPDATE", "Employee", id, { changes: diff(beforeRow, data), leaveRecalculated } as Prisma.InputJsonValue);
+  // Leaving while still holding company items: Admin is asked to collect them.
+  if (before.status === "ACTIVE" && input.status === "INACTIVE") await employeeDeactivated(id);
+  const managerChange: ManagerChangeResult | null = managerChanged
+    ? await afterManagerChange(id, before.managerId, updated.managerId, user.id, { moveApprovals: opts.moveApprovals, source: opts.source })
+    : null;
+  // Code of Conduct §19: a new manager or department can create, or clear, a reporting-line or
+  // same-department conflict with a declared relative.
+  if (input.managerId !== undefined || input.departmentId !== undefined) await rescanEmployee(id);
+  if (managerChanged || departmentChanged) {
+    await notifyEmploymentChange(
+      { id, fullName: updated.fullName, managerId: updated.managerId },
+      {
+        ...(managerChanged ? { manager: { from: before.manager, to: updated.manager ? { id: updated.manager.id, fullName: updated.manager.fullName } : null } } : {}),
+        ...(departmentChanged ? { department: { from: before.department?.name ?? null, to: updated.department?.name ?? null } } : {}),
+      },
+    );
+  }
+  return { updated, leaveRecalculated, managerChange };
 }
 
 // HR changes job, department, manager, salary and other fields
 employeesRouter.patch("/:id", requireRole("HR"), async (req, res) => {
   const user = currentUser(req);
-  const id = Number(req.params.id);
   const input = parseHrBody(req.body);
-  if (input.managerId === id) throw new HttpError(400, "An employee cannot be their own manager");
-  if (input.managerId) await assertEmployee(input.managerId);
-  const before = await prisma.employee.findUnique({ where: { id } });
-  if (!before) throw new HttpError(404, "Employee not found");
-  const data = toDbFields(input);
-  const updated = await prisma.employee.update({ where: { id }, data, include: withRelations }).catch(uniqueError);
-  // A new joining date changes the pro-rated leave entitlement.
-  const joiningChanged = input.joiningDate !== undefined && input.joiningDate !== ymd(before.joiningDate);
-  const leaveRecalculated = joiningChanged ? await recalculateEntitlements({ employeeId: id }) : null;
-  await audit(user.id, "UPDATE", "Employee", id, { changes: diff(before, data), leaveRecalculated } as Prisma.InputJsonValue);
-  // Leaving while still holding company items: Admin is asked to collect them.
-  if (before.status === "ACTIVE" && input.status === "INACTIVE") await employeeDeactivated(id);
-  // Code of Conduct §19: a new manager or department can create, or clear, a reporting-line or
-  // same-department conflict with a declared relative.
-  if (input.managerId !== undefined || input.departmentId !== undefined) await rescanEmployee(id);
-  res.json({ ...present(updated, user), leaveRecalculated });
+  const moveApprovals = (req.body as { moveApprovals?: unknown })?.moveApprovals !== false;
+  const { updated, leaveRecalculated, managerChange } = await saveEmployee(Number(req.params.id), input, user, { moveApprovals, source: "employee record" });
+  res.json({ ...present(updated, user), leaveRecalculated, managerChange });
+});
+
+// ---------- Employment card (HR): department, Line Manager, designation and grade ----------
+
+const employmentSchema = z.object({
+  departmentId: z.number().int().nullable(),
+  managerId: z.number().int().nullable(),
+  designation: optionalText,
+  grade: optionalText,
+  // HR's tickbox: move pending Line Manager approvals (and an open exit clearance card) to the new manager.
+  moveApprovals: z.boolean().default(true),
+});
+
+employeesRouter.put("/:id/employment", requireRole("HR"), async (req, res) => {
+  const user = currentUser(req);
+  const parsed = employmentSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  const { moveApprovals, ...input } = parsed.data;
+  const { updated, managerChange } = await saveEmployee(Number(req.params.id), parseHrBody(input), user, { moveApprovals, source: "Employment card" });
+  res.json({ ...present(updated, user), managerChange });
+});
+
+/**
+ * What saving the Employment card would do, for HR's confirmation: the reporting-line check (a 400 with the
+ * reason when the new manager is not allowed), the approvals that would move or stay, an open exit clearance
+ * card, and who would be notified. Nothing is changed.
+ */
+employeesRouter.get("/:id/employment-preview", requireRole("HR"), async (req, res) => {
+  const id = Number(req.params.id);
+  const emp = await prisma.employee.findUnique({ where: { id }, select: { id: true, fullName: true, managerId: true, departmentId: true, manager: { select: { id: true, fullName: true } } } });
+  if (!emp) throw new HttpError(404, "Employee not found");
+  const q = (k: string) => (req.query[k] === undefined ? undefined : req.query[k] === "" ? null : Number(req.query[k]));
+  const managerId = q("managerId");
+  const departmentId = q("departmentId");
+  const managerChanged = managerId !== undefined && managerId !== emp.managerId;
+  const departmentChanged = departmentId !== undefined && departmentId !== emp.departmentId;
+  if (managerChanged) await assertManagerAllowed(id, managerId);
+  const plan = managerChanged ? await planManagerChange(id, emp.managerId, managerId ?? null) : { move: [], keep: [], clearance: null };
+  const newManager = managerChanged && managerId ? await prisma.employee.findUnique({ where: { id: managerId }, select: { id: true, fullName: true } }) : null;
+  const notified = !managerChanged && !departmentChanged ? [] : [emp.fullName, ...(managerChanged ? [newManager?.fullName, emp.manager?.fullName] : [emp.manager?.fullName])].filter((n): n is string => Boolean(n));
+  res.json({ managerChanged, departmentChanged, newManager, oldManager: emp.manager, ...plan, notified: [...new Set(notified)] });
+});
+
+/** The reporting line for HR: everyone above (top first), the employee, and their direct reports. */
+employeesRouter.get("/:id/reporting-line", requireRole("HR"), async (req, res) => {
+  const id = Number(req.params.id);
+  const emp = await prisma.employee.findUnique({ where: { id }, select: { id: true, fullName: true, designation: true } });
+  if (!emp) throw new HttpError(404, "Employee not found");
+  const [above, reports, ceoId] = await Promise.all([
+    managersAbove(id),
+    prisma.employee.findMany({ where: { managerId: id }, select: { id: true, fullName: true, designation: true, status: true }, orderBy: [{ status: "asc" }, { fullName: "asc" }] }),
+    ceoEmployeeId(),
+  ]);
+  res.json({ above: above.reverse().map(({ managerId: _m, ...p }) => p), employee: emp, reports, ceoId });
+});
+
+/**
+ * Who can be this employee's Line Manager, for the searchable picker: every active employee except the
+ * employee, with `unavailable` set (and the reason) for anyone in their own team, which would close a loop.
+ */
+employeesRouter.get("/:id/manager-options", requireRole("HR"), async (req, res) => {
+  const id = Number(req.params.id);
+  const [people, below, ceoId] = await Promise.all([
+    prisma.employee.findMany({ where: { status: "ACTIVE", id: { not: id } }, select: { id: true, fullName: true, code: true, designation: true, manager: { select: { fullName: true } } }, orderBy: { fullName: "asc" } }),
+    subtreeIds(id),
+    ceoEmployeeId(),
+  ]);
+  res.json({
+    isCeo: ceoId === id,
+    options: people.map((p) => ({
+      id: p.id, fullName: p.fullName, code: p.code, designation: p.designation,
+      unavailable: below.has(p.id) ? `In this employee's team (reports to ${p.manager?.fullName ?? "them"})` : null,
+    })),
+  });
 });
 
 employeesRouter.post("/:id/reset-password", requireRole("HR"), async (req, res) => {
@@ -544,7 +648,8 @@ employeesRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), a
   const passwordHash = await bcrypt.hash(env.DEFAULT_PASSWORD, 10);
   const created: { code: string; fullName: string; email: string }[] = [];
   const skipped: { row: number; reason: string }[] = [];
-  const managerLinks: { employeeId: number; manager: string }[] = [];
+  const managerLinks: { row: number; employeeId: number; manager: string }[] = [];
+  const managerProblems: { row: number; reason: string }[] = [];
 
   for (const [i, row] of rows.entries()) {
     const rowNo = i + 2;
@@ -563,6 +668,12 @@ employeesRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), a
     if (machineId && (await prisma.employee.findUnique({ where: { machineId }, select: { id: true } }))) {
       skipped.push({ row: rowNo, reason: `Machine ID ${machineId} is already assigned` }); continue;
     }
+    // Designation must already be on HR's list (active); an unknown one is reported, never added silently.
+    const designationCell = pickString(row, ["designation", "jobtitle", "position"]);
+    const designation = designationCell ? await activeDesignationName(designationCell) : null;
+    if (designationCell && !designation) {
+      skipped.push({ row: rowNo, reason: `Designation "${designationCell}" is not on the designation list. Add it under Designations (or correct the spelling) and import this row again.` }); continue;
+    }
     const dob = parseSheetDate(pickString(row, ["dateofbirth", "dob", "birthdate"]) ?? null);
     const gender = GENDERS[(pickString(row, ["gender", "sex"]) ?? "").toLowerCase()] ?? null;
     const salary = parseSheetNumber(pickString(row, ["grosssalary", "salary"]));
@@ -573,7 +684,7 @@ employeesRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), a
         joiningDate: toDate(joining),
         dateOfBirth: dob ? toDate(dob) : null,
         departmentId: department?.id ?? null,
-        designation: pickString(row, ["designation", "jobtitle", "position"]),
+        designation,
         fatherName: pickString(row, ["fathername", "fathersname", "fatherhusbandname"]),
         phone: pickString(row, ["phone", "mobile", "mobilenumber", "phonenumber", "contactnumber", "contactno"]),
         personalEmail: pickString(row, ["personalemail"]),
@@ -590,7 +701,7 @@ employeesRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), a
     });
     created.push({ code, fullName, email });
     const manager = pickString(row, ["manageremail", "linemanageremail", "linemanager", "manager", "reportingto"]);
-    if (manager) managerLinks.push({ employeeId: emp.id, manager: manager.toLowerCase() });
+    if (manager) managerLinks.push({ row: rowNo, employeeId: emp.id, manager: manager.toLowerCase() });
   }
 
   // Link managers after everyone exists (manager column may hold an email or an employee code).
@@ -601,6 +712,13 @@ employeesRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), a
       select: { id: true, roles: true },
     });
     if (!mgr || mgr.id === link.employeeId) continue;
+    // The same reporting-line rules as everywhere else: the employee is created, only the link is refused.
+    try {
+      await assertManagerAllowed(link.employeeId, mgr.id);
+    } catch (err) {
+      managerProblems.push({ row: link.row, reason: `Employee created, but the Line Manager was not linked: ${(err as Error).message}` });
+      continue;
+    }
     await prisma.employee.update({ where: { id: link.employeeId }, data: { managerId: mgr.id } });
     if (!mgr.roles.includes("LINE_MANAGER")) {
       await prisma.employee.update({ where: { id: mgr.id }, data: { roles: { push: "LINE_MANAGER" } } });
@@ -610,5 +728,5 @@ employeesRouter.post("/import", requireRole("HR"), sheetUpload.single("file"), a
   }
 
   await audit(user.id, "IMPORT", "Employee", null, { fileName: req.file.originalname, created: created.length, skipped: skipped.length });
-  res.json({ rowsRead: rows.length, created, skipped, managersLinked, initialPassword: env.DEFAULT_PASSWORD });
+  res.json({ rowsRead: rows.length, created, skipped, managersLinked, managerProblems, initialPassword: env.DEFAULT_PASSWORD });
 });

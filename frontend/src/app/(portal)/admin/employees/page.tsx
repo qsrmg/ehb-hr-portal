@@ -15,18 +15,26 @@ type Row = {
   roles: Role[]; status: string; joiningDate: string; probationStatus?: "ON_PROBATION" | "DUE" | "CONFIRMED";
 };
 type Dept = { id: number; name: string };
-type ImportResult = { rowsRead: number; created: { code: string; fullName: string; email: string }[]; skipped: { row: number; reason: string }[]; managersLinked: number; initialPassword: string };
+type ImportResult = { rowsRead: number; created: { code: string; fullName: string; email: string }[]; skipped: { row: number; reason: string }[]; managersLinked: number; managerProblems?: { row: number; reason: string }[]; initialPassword: string };
 
 type HireContext = {
   id: number; title: string; grade: string | null; department: { id: number; name: string }; reportsTo: { id: number; fullName: string } | null; targetStartDate: string;
   applications: { id: number; name: string; email: string | null; internal: boolean; stage: string }[];
 };
 
+type DesignationItem = { id: number; name: string; active: boolean };
+/** The active designations on HR's list (only HR can read it, and only HR sees these forms). */
+const activeNames = (list: DesignationItem[] | null) => (list ?? []).filter((d) => d.active).map((d) => d.name);
+
 /** Add employee for an external candidate hired through a requisition: pre-filled, and the candidate is marked hired. */
 function HireForm({ ctx, applicationId }: { ctx: HireContext; applicationId: number }) {
   const router = useRouter();
   const app = ctx.applications.find((a) => a.id === applicationId);
   const [f, setF] = useState({ fullName: app?.name ?? "", email: "", personalEmail: app?.email ?? "", joiningDate: ctx.targetStartDate, designation: ctx.title, grade: ctx.grade ?? "" });
+  const designations = useApi<DesignationItem[]>("/designations");
+  const offered = activeNames(designations.data);
+  // A brand-new position's title may not be on the list yet; hiring adds it (server side, audited).
+  const titleIsNew = !(designations.data ?? []).some((d) => d.name.toLowerCase() === ctx.title.trim().toLowerCase());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!app || app.internal) return <Alert>That candidate cannot be hired through Add employee.</Alert>;
@@ -57,7 +65,13 @@ function HireForm({ ctx, applicationId }: { ctx: HireContext; applicationId: num
         <Field label="Work email" hint="Their new company email"><Input type="email" required value={f.email} onChange={set("email")} /></Field>
         <Field label="Personal email"><Input type="email" value={f.personalEmail} onChange={set("personalEmail")} /></Field>
         <Field label="Joining date"><Input type="date" required value={f.joiningDate} onChange={set("joiningDate")} /></Field>
-        <Field label="Designation"><Input value={f.designation} onChange={set("designation")} /></Field>
+        <Field label="Designation" hint={titleIsNew && f.designation === ctx.title ? "This position title is added to the designation list when you create the employee." : undefined}>
+          <Select value={f.designation} onChange={(e) => setF({ ...f, designation: e.target.value })}>
+            <option value="">—</option>
+            {titleIsNew && <option value={ctx.title}>{ctx.title} (new position)</option>}
+            {offered.map((name) => <option key={name} value={name}>{name}</option>)}
+          </Select>
+        </Field>
         <Field label="Grade"><Input value={f.grade} onChange={set("grade")} /></Field>
         <div className="flex items-end"><Button type="submit" loading={busy}>Create employee</Button></div>
       </form>
@@ -87,6 +101,7 @@ export default function EmployeesPage() {
   const hireId = Number(search.get("hire")) || null;
   const requisitionId = Number(search.get("requisition")) || null;
   const hireCtx = useApi<HireContext>(isHr && hireId && requisitionId ? `/hiring/requisitions/${requisitionId}` : null);
+  const designations = useApi<DesignationItem[]>(isHr && showNew ? "/designations" : null);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +136,12 @@ export default function EmployeesPage() {
             <Field label="Full name"><Input required value={newEmp.fullName} onChange={(e) => setNewEmp({ ...newEmp, fullName: e.target.value })} /></Field>
             <Field label="Work email"><Input type="email" required value={newEmp.email} onChange={(e) => setNewEmp({ ...newEmp, email: e.target.value })} /></Field>
             <Field label="Joining date" hint="The code is generated from the joining year, e.g. EHB-2026-008"><Input type="date" required value={newEmp.joiningDate} onChange={(e) => setNewEmp({ ...newEmp, joiningDate: e.target.value })} /></Field>
-            <Field label="Designation"><Input value={newEmp.designation} onChange={(e) => setNewEmp({ ...newEmp, designation: e.target.value })} /></Field>
+            <Field label="Designation" hint="Add new designations under Designations">
+              <Select value={newEmp.designation} onChange={(e) => setNewEmp({ ...newEmp, designation: e.target.value })}>
+                <option value="">—</option>
+                {activeNames(designations.data).map((name) => <option key={name} value={name}>{name}</option>)}
+              </Select>
+            </Field>
             <Field label="Department">
               <Select value={newEmp.departmentId} onChange={(e) => setNewEmp({ ...newEmp, departmentId: e.target.value })}>
                 <option value="">—</option>
@@ -149,6 +169,7 @@ export default function EmployeesPage() {
               </Alert>
               {result.created.length > 0 && <p className="text-sm text-slate-600">Created: {result.created.map((c) => `${c.fullName} (${c.code})`).join(", ")}</p>}
               {result.skipped.length > 0 && <Alert kind="warning">Skipped: {result.skipped.map((s) => `row ${s.row}: ${s.reason}`).join("; ")}</Alert>}
+              {!!result.managerProblems?.length && <Alert kind="warning">Line Manager not linked: {result.managerProblems.map((s) => `row ${s.row}: ${s.reason}`).join("; ")} Set it on their Employment card.</Alert>}
             </div>
           )}
         </Card>

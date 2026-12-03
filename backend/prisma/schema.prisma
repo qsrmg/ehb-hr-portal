@@ -31,6 +31,17 @@ enum Gender {
   OTHER
 }
 
+// HR's managed list of designations (job titles). Employee.designation stays plain text (every PDF, page and
+// report reads it as is); this list is what HR's forms offer and what the server checks new values against.
+// Names are unique case-insensitively (enforced in modules/designations.ts). Deactivated entries stay for
+// the employees who still hold them but are no longer offered.
+model Designation {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
 model Department {
   id        Int        @id @default(autoincrement())
   name      String     @unique

@@ -64,6 +64,7 @@ const NAV: NavGroup[] = [
       { href: "/admin/finance", label: "Finance dashboard", icon: "chart", show: any("FINANCE", "HR", "MANAGEMENT") },
       { href: "/admin/relatives", label: "Relatives", icon: "users", show: any("HR", "MANAGEMENT") },
       { href: "/admin/departments", label: "Departments", icon: "flow", show: any("HR", "HOD") },
+      { href: "/admin/designations", label: "Designations", icon: "layers", show: any("HR") },
       { href: "/admin/attendance", label: "Attendance import", icon: "clock", show: any("HR") },
       { href: "/admin/late-warnings", label: "Late warnings", icon: "bell", show: any("HR", "MANAGEMENT") },
       { href: "/admin/leave-types", label: "Leave types & quotas", icon: "calendar", show: any("HR") },
@@ -107,6 +108,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "/tasks/team": "Assign and track your team's tasks",
   "/admin/relatives": "Declared relatives working at EHB",
   "/admin/departments": "The department list and reporting lines",
+  "/admin/designations": "The job titles HR assigns to employees",
   "/admin/finance": "Loans, claims, travel and payroll in one view",
   "/admin/activity": "Company-wide tracked time and Active %",
 };
@@ -320,8 +322,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {employeesShown && (
                 <NavDropdown
                   icon="users" label={employeesLabel} href={employeesHref}
-                  active={activeAny([employeesHref, "/tasks/team", "/admin/relatives", "/admin/departments"])}
-                  sections={[section(["/tasks/team", "/admin/relatives", "/admin/departments"], user)]}
+                  active={activeAny([employeesHref, "/tasks/team", "/admin/relatives", "/admin/departments", "/admin/designations"])}
+                  sections={[section(["/tasks/team", "/admin/relatives", "/admin/departments", "/admin/designations"], user)]}
                 />
               )}
             </div>

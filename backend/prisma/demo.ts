@@ -160,6 +160,9 @@ async function seed() {
   const leaveType = (code: string) => types.find((t) => t.code === code)!;
   for (const p of people) for (const t of types) if (t.active && (!t.gender || t.gender === p.gender)) await ensureBalance(prisma, id[p.key]!, t, year);
 
+  // HR's designation list: every designation the demo people hold.
+  await prisma.designation.createMany({ data: [...new Set(people.map((p) => p.designation))].map((name) => ({ name })), skipDuplicates: true });
+
   // --- A month of attendance (from the 1st of last month to yesterday), as if imported ---
   const thisMonth = toDate(`${today.slice(0, 8)}01`);
   const from = new Date(Date.UTC(thisMonth.getUTCFullYear(), thisMonth.getUTCMonth() - 1, 1));

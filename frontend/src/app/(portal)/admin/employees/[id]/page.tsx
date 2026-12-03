@@ -15,15 +15,15 @@ import { QualificationCard } from "@/components/QualificationCard";
 import { DocumentsCard } from "@/components/DocumentsCard";
 import { PhotoUpload } from "@/components/PhotoUpload";
 import { RelativesCard } from "@/components/RelativesCard";
+import { EmploymentCard } from "@/components/EmploymentCard";
 import { fmtDate, fmtMoney } from "@/lib/format";
 
-type Option = { id: number; name?: string; fullName?: string; code?: string };
 type Balance = { balanceId: number; name: string; hasQuota: boolean; entitled: number; carriedForward: number; used: number; pending: number; available: number | null };
 type Msg = { kind: "success" | "error"; text: string } | null;
 
 const ALL_ROLES: Role[] = ["LINE_MANAGER", "HOD", "HR", "FINANCE", "ADMIN", "MANAGEMENT"];
 const TEXT_FIELDS = [
-  ["fullName", "Full name"], ["email", "Work email"], ["designation", "Designation"], ["machineId", "Biometric machine ID"],
+  ["fullName", "Full name"], ["email", "Work email"], ["machineId", "Biometric machine ID"],
   ["phone", "Mobile"], ["personalEmail", "Personal email"], ["emergencyContactName", "Emergency contact"], ["emergencyContactPhone", "Emergency number"],
   ["fatherName", "Father's name"], ["cnic", "CNIC"], ["maritalStatus", "Marital status"], ["bankName", "Bank"], ["bankAccount", "Account number"],
   ["basicSalary", "Basic salary (PKR)"], ["grossSalary", "Gross salary (PKR)"],
@@ -35,14 +35,12 @@ function initialForm(emp: Profile) {
   return {
     ...f,
     address: emp.address ?? "", familyDetails: emp.familyDetails ?? "", gender: emp.gender ?? "", dateOfBirth: emp.dateOfBirth ?? "",
-    joiningDate: emp.joiningDate, probationEndDate: emp.probationEndDate ?? "", roleSince: emp.roleSince ?? "", grade: emp.grade ?? "", departmentId: emp.department ? String(emp.department.id) : "", managerId: emp.manager ? String(emp.manager.id) : "", status: emp.status,
+    joiningDate: emp.joiningDate, probationEndDate: emp.probationEndDate ?? "", roleSince: emp.roleSince ?? "", status: emp.status,
     employmentType: emp.employmentType ?? "PERMANENT", internshipEndDate: emp.internshipEndDate ?? "",
   } as Record<string, string>;
 }
 
 function EmployeeForm({ emp, onSaved, onMessage }: { emp: Profile; onSaved: (p: Profile) => void; onMessage: (m: Msg) => void }) {
-  const depts = useApi<Option[]>("/departments");
-  const people = useApi<Option[]>("/employees");
   const [form, setForm] = useState(() => initialForm(emp));
   const [roles, setRoles] = useState<Role[]>(() => emp.roles.filter((r) => r !== "EMPLOYEE"));
   const [busy, setBusy] = useState(false);
@@ -59,9 +57,6 @@ function EmployeeForm({ emp, onSaved, onMessage }: { emp: Profile; onSaved: (p: 
         gender: form.gender || null,
         probationEndDate: form.probationEndDate || null,
         roleSince: form.roleSince || null,
-        grade: form.grade || null,
-        departmentId: form.departmentId ? Number(form.departmentId) : null,
-        managerId: form.managerId ? Number(form.managerId) : null,
         internshipEndDate: form.internshipEndDate || null,
         roles,
       };
@@ -81,22 +76,10 @@ function EmployeeForm({ emp, onSaved, onMessage }: { emp: Profile; onSaved: (p: 
 
   return (
     <form onSubmit={save} className="space-y-6">
-      <Card title="Job">
+      {/* Department, Line Manager, designation and grade are on the Employment card above, with its own Save. */}
+      <Card title="Dates, status and roles">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Department">
-            <Select value={form.departmentId} onChange={set("departmentId")}>
-              <option value="">—</option>
-              {depts.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </Select>
-          </Field>
-          <Field label="Line manager">
-            <Select value={form.managerId} onChange={set("managerId")}>
-              <option value="">—</option>
-              {people.data?.filter((p) => p.id !== emp.id).map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.code})</option>)}
-            </Select>
-          </Field>
           <Field label="Joining date"><Input type="date" value={form.joiningDate} onChange={set("joiningDate")} /></Field>
-          <Field label="Grade" hint="Replacements keep this grade unless Finance approves a change"><Input value={form.grade} onChange={set("grade")} /></Field>
           <Field label="In current role since" hint="Empty = joining date. Internal jobs need a minimum time in role."><Input type="date" value={form.roleSince} onChange={set("roleSince")} /></Field>
           <Field label="On probation until" hint="Empty = confirmed. The probation notice period applies until this date."><Input type="date" value={form.probationEndDate} onChange={set("probationEndDate")} /></Field>
           <Field label="Employment type">
@@ -189,6 +172,8 @@ export default function EmployeeDetailPage() {
           <PhotoUpload employeeId={emp.id} fullName={emp.fullName} hasPhoto={emp.hasPhoto} self={false} onChanged={reload} />
         </Card>
       )}
+
+      {isHr && <EmploymentCard key={`${emp.id}-${emp.manager?.id}-${emp.department?.id}-${emp.designation}-${emp.grade}`} emp={emp} onSaved={reload} onMessage={setMsg} />}
 
       {isHr ? (
         // Re-keyed when probation changes outside this form (Confirm/Extend below), so the "On probation

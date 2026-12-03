@@ -104,6 +104,26 @@ Decided: the attendance rate is (on time + late + half day) ÷ (those + absent);
 | Announcements / HR notices | **Not built.** Would need an `Announcement` table (title, body, start/end, audience, author) and a migration, an HR page to post and edit, and a feed on the dashboard | Not built | HR/Management |
 | Viewing Payroll summary as Finance or Management | Each dashboard load that shows money figures writes a "viewed payroll summary" entry to the audit log, the same rule as the Finance dashboard's Payroll by month | Logged | HR/Management, if the log gets too busy |
 
+**Designations list**
+
+Decided: designations are a list HR manages (HR only, not Admin), while each employee keeps their designation as text, so nothing that displays it changes. An unknown designation in the Excel import is reported as an error and never added. A hiring position title that is not on the list is added automatically and audited, so hiring is never blocked. Out of scope for now: designations tied to departments, and grade ranges per designation.
+
+| Setting | Controls | Default | Decide |
+|---|---|---|---|
+| Spelling kept when the migration merges variants | Existing designations that differ only in case or spaces become one entry: the most common spelling, capitals first on a tie. HR can rename it afterwards | Most common spelling | HR |
+| Hiring into an inactive designation | The position title matches a designation HR has deactivated: the employee gets it, and it stays inactive (it is not reactivated) | Stays inactive | HR |
+
+**Line Manager changes**
+
+Decided: HR only. The four reporting-line rules apply on every path that sets a manager. Pending Line Manager approvals and an open exit clearance card move to the new manager by default, with an opt-out; HOD steps, role steps and requests the new manager has already acted on stay and are listed. The CEO is chosen in Settings. Department and Line Manager changes are notified; grade changes are audit-logged only.
+
+| Setting | Controls | Default | Decide |
+|---|---|---|---|
+| A hiring internal move | Applies the rules and moves pending Line Manager approvals, but sends no separate reporting-line notification: the move already tells the employee, the old manager (draft replacement) and the position's reporting manager | No extra notification | HR |
+| Excel import | A manager link that breaks a rule is reported and not linked; the employee is still created. Imports send no reporting-line notifications | Reported, not linked | HR |
+| Exit handover | Moving a leaver's team to someone (exit clearance) is unchanged and does not run the loop check yet | Unchanged | HR |
+| Removing a Line Manager | Approvals cannot move to "nobody", so they stay with the old manager and are listed | Stay | HR |
+
 **Loan / Salary Advance Policy (effective 5 October 2026)**
 
 Supersedes the earlier assumption that EHB does not offer employee loans (an out-of-scope note from an earlier read-only policy audit, never itself a decision recorded here — there was nothing to revert). Reuses the generic approval engine, notify/audit, and the exit settlement pre-fill pattern already used for travel advances.
