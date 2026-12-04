@@ -344,7 +344,11 @@ await step("pages", "10 most-used signed-in pages in the dark theme: screenshots
   const types = await ali("GET", "/leave/types");
   const casual = types.find((t) => t.code === "CL") ?? types[0];
   const start = new Date(Date.now() + 21 * 86_400_000);
-  while ([0, 6].includes(start.getUTCDay())) start.setUTCDate(start.getUTCDate() + 1);
+  // Skip weekends and public holidays (e.g. 25 December), which the backend rightly refuses as "no working days".
+  // This year's and next year's holidays, in case skipping forward crosses into January.
+  const holidayYears = [start.getUTCFullYear(), start.getUTCFullYear() + 1];
+  const holidays = new Set((await Promise.all(holidayYears.map((y) => ali("GET", `/holidays?year=${y}`)))).flat().map((h) => h.date));
+  while ([0, 6].includes(start.getUTCDay()) || holidays.has(start.toISOString().slice(0, 10))) start.setUTCDate(start.getUTCDate() + 1);
   const leaveDay = start.toISOString().slice(0, 10);
   const fd = new FormData();
   for (const [k, v] of Object.entries({ leaveTypeId: casual.id, startDate: leaveDay, endDate: leaveDay, reason: "Family wedding" })) fd.append(k, String(v));
