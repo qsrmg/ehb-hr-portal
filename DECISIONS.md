@@ -17,7 +17,8 @@ Tick each line and write the agreed value. Every item can be changed later in th
 - **Probation employees in Performance cycles** — included exactly like confirmed staff today; HR/Management to decide whether probationary employees should take part, be excluded, or be flagged differently.
 - **An employee's open scorecard on exit mid-cycle** — left exactly where it was today, with no automatic action; HR/Management to decide what should happen to it.
 - **A pending performance approval step when the manager changes mid-cycle** — keeps its original approver today unless HR separately runs the exit handover; HR/Management to decide whether an ordinary manager change should reassign it too.
-- **Performance ratings linked to increments or promotions** — no such link exists anywhere in the system today; Management to decide whether one should be built.
+- **Performance ratings linked to increments or promotions** — increment and promotion requests now exist (see the Promotion & Increment Policy section below), but no rating feeds into them and no formula computes an amount; Management to decide whether one should be built.
+- **Policy points still open from the October 2026 policy audit** — nothing is built for these until they are decided: a separate *Asset* clearance card on exit, rather than asset return folded into IT/Admin (Resignation & Exit Policy §5); a "personal use" control on assigned assets (Assets Management Policy §12); foreign-currency expense lines (Expense Policy §14); company credit/debit cards (Expense Policy §11, only if EHB issues any); prior approval for "significant or planned" expenses (§3); what happens when the 15th or 30th payout date falls on a weekend or public holiday (§8); and whether a duplicate expense line is blocked rather than only flagged (§12).
 - **Who corrects an HR user's own pay slip** — HR cannot edit their own pay slip; HR/Management to decide whether a second HR user or Management makes that correction instead.
 - **Whether a higher degree satisfies a stated Bachelor's requirement** — the Employment Eligibility Policy's qualification records (slice 1) do not assume a Master's or other higher degree automatically satisfies a position's stated Bachelor's requirement; HR/Management to decide, before any enforcement is built.
 
@@ -137,6 +138,14 @@ Supersedes the earlier assumption that EHB does not offer employee loans (an out
 | Attendance record (clause 4: "satisfactory... attendance record") | **Not** an automatic eligibility check — the employee's current-month attendance summary (on time/late/half day/absent) is shown to the approver instead, as context | Not enforced | The policy gives no threshold for "satisfactory" | HR — decide whether a numeric threshold should block a request automatically |
 | "Any exceptional repayment arrangement" (§6.3) | **Not built.** Finance can record an early settlement (§3.4) or withdraw the facility (§9); there is no feature for Finance/HR to change an already-approved loan's months or schedule afterwards | Not built | §6.3 does not say what an "exceptional arrangement" is | HR/Finance — describe a concrete case before this is built |
 | Repayment recovery | **Built** as a manual Finance action per instalment (*Loans* page or the request itself) — no payroll calculation, the portal never computes salary, matching Expense/Travel | Finance-recorded only | §6.1 says deductions are "from salary"; the portal has no payroll engine to act on that automatically | — |
+
+**Promotion & Increment Policy (effective 5 October 2026)**
+
+Decided with the user: two separate request types, *Increment* and *Promotion*. The employee's Line Manager, their Head of Department or HR raises one (§7, "submitted by the Reporting Manager/Department Head"), never the employee themselves; HR reviews and Management decides. HR enters the increment amount (PKR per month) and the effective date (§8) at its step; an HR raiser enters them when raising. A promotion proposes a designation from the Designations list and, optionally, a grade. Only one open request of each kind per employee at a time. Approval **records the decision only** (`CareerDecision`, `backend/src/services/career.ts`): salary, designation and grade on the employee record are not changed, and HR updates them by hand. The employee is told the outcome only (approved or not approved) — never the amount, the proposed designation or the request itself; HR, Management, the raiser, the Line Manager and the HOD see the full request. No self-decision guard beyond the approval engine's usual rules. No June/December cycle is enforced (§3), so an out-of-cycle request (§9) needs nothing extra; §4.3-4.4 and §6 ("not automatic") are human judgement.
+
+| ✓ | Setting | Now | Agreed |
+|---|---|---|---|
+| ☐ | Months of continuous service below which a request shows a warning (`promotion.minMonthsService`; §4.1, never a block) | 2 | |
 
 **Assets, exit and hiring**
 

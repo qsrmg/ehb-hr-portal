@@ -12,6 +12,7 @@ import { TravelDetails, type TravelDetail, type TravelFlags } from "@/components
 import { AssetRequestForm } from "@/components/AssetRequestForm";
 import { AssetRequestPanel, type AssetRequestDetail } from "@/components/AssetPanels";
 import { LoanDetails, type LoanDetail } from "@/components/LoanDetails";
+import { CareerResubmitForm } from "@/components/CareerCard";
 import { download, post } from "@/lib/api";
 import { hasRole, useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/useApi";
@@ -49,6 +50,13 @@ type Detail = {
   loan: LoanDetail | null;
   loanFinanceDecision: boolean;
 } & Partial<TravelFlags>;
+
+/** Request.data of an INCREMENT or PROMOTION request (Promotion & Increment Policy). */
+type CareerRequestData = {
+  employeeId: number; employeeName: string; designation: string | null; grade: string | null; joiningDate: string;
+  monthsOfService: number; minMonthsService: number; belowMinimumService: boolean; justification: string;
+  incrementAmount: number | null; effectiveDate: string | null; newDesignation: string | null; newGrade: string | null;
+};
 
 type TrainingDetail = {
   programmeTitle: string; provider: string; trainingType: string; startDate: string; endDate: string;
@@ -95,9 +103,19 @@ export default function RequestDetailPage() {
   const [waiveShortfall, setWaiveShortfall] = useState(false);
   const [budget, setBudget] = useState({ salaryMin: "", salaryMax: "", budgetNote: "" });
   const [loanDecision, setLoanDecision] = useState({ loanAmount: "", loanMonths: "", salaryBasis: "" });
+  const [careerStep, setCareerStep] = useState<{ incrementAmount: string; effectiveDate: string } | null>(null);
 
   if (loading && !r) return <Spinner />;
   if (error || !r) return <Alert>{error}</Alert>;
+
+  // Promotion & Increment Policy: HR enters the increment amount and the effective date at its step.
+  const isCareer = r.type === "INCREMENT" || r.type === "PROMOTION";
+  const cd = r.data as unknown as CareerRequestData;
+  const careerHrStep = isCareer && r.canAct && r.currentStepLabel === "HR";
+  const careerValues = careerStep ?? {
+    incrementAmount: cd.incrementAmount != null ? String(cd.incrementAmount) : "",
+    effectiveDate: cd.effectiveDate ?? "",
+  };
 
   const act = async (action: "approve" | "reject" | "return" | "cancel") => {
     if (action === "cancel" && !confirm(r.type === "RESIGNATION" ? "Withdraw your resignation?" : "Cancel this request?")) return;
@@ -112,7 +130,9 @@ export default function RequestDetailPage() {
           ? { salaryMin: budget.salaryMin ? Number(budget.salaryMin) : undefined, salaryMax: budget.salaryMax ? Number(budget.salaryMax) : undefined, budgetNote: budget.budgetNote }
           : action === "approve" && r.loanFinanceDecision
             ? { loanAmount: loanDecision.loanAmount ? Number(loanDecision.loanAmount) : undefined, loanMonths: loanDecision.loanMonths ? Number(loanDecision.loanMonths) : undefined, salaryBasis: loanDecision.salaryBasis ? Number(loanDecision.salaryBasis) : undefined }
-            : {};
+            : action === "approve" && careerHrStep
+              ? { effectiveDate: careerValues.effectiveDate || undefined, ...(r.type === "INCREMENT" ? { incrementAmount: careerValues.incrementAmount || undefined } : {}) }
+              : {};
       await post(`/requests/${r.id}/${action}`, { comment, ...decision });
       setComment("");
       setNotice({ approve: "Approved.", reject: "Rejected.", return: "Returned to the employee for changes.", cancel: "Request cancelled." }[action]);
@@ -167,6 +187,9 @@ export default function RequestDetailPage() {
           {r.type === "TRAINING" && r.training && <TrainingForm requestId={r.id} initial={r.training} onDone={resubmitted} />}
           {r.type === "LOAN" && r.loan && "amountRequested" in r.loan && (
             <LoanForm requestId={r.id} initial={{ amount: r.loan.amountRequested, months: r.loan.monthsRequested, reason: r.loan.reason }} onDone={resubmitted} />
+          )}
+          {isCareer && (
+            <CareerResubmitForm requestId={r.id} type={r.type as "INCREMENT" | "PROMOTION"} data={cd} raiserIsHr={hasRole(user, "HR")} onDone={resubmitted} />
           )}
           {r.type === "RELIGIOUS_ACCOMMODATION" && <AccommodationForm requestId={r.id} initial={{ description: r.data.description ?? "" }} onDone={resubmitted} />}
           {r.type === "TRAVEL_SETTLEMENT" && r.settlement && r.expense && (
@@ -269,6 +292,26 @@ export default function RequestDetailPage() {
                   <Info label="Employee" value={r.data.employeeName} />
                   <Info label="New internship end date" value={fmtDate(r.data.newEndDate)} />
                   <div className="sm:col-span-2"><Info label="Reason" value={r.data.reason} /></div>
+                </>
+              )}
+              {isCareer && (
+                <>
+                  <Info label="Employee the request is about" value={cd.employeeName} />
+                  <Info label="Current designation" value={[cd.designation, cd.grade ? `grade ${cd.grade}` : null].filter(Boolean).join(", ") || null} />
+                  <Info label="Continuous service" value={`${cd.monthsOfService} month${cd.monthsOfService === 1 ? "" : "s"} (joined ${fmtDate(cd.joiningDate)})`} />
+                  {r.type === "INCREMENT" ? (
+                    <Info label="Increment amount" value={cd.incrementAmount != null ? `PKR ${fmtMoney(cd.incrementAmount)} per month` : "To be entered by HR"} />
+                  ) : (
+                    <Info label="Proposed designation" value={[cd.newDesignation, cd.newGrade ? `grade ${cd.newGrade}` : null].filter(Boolean).join(", ")} />
+                  )}
+                  <Info label="Effective date" value={cd.effectiveDate ? fmtDate(cd.effectiveDate) : "To be entered by HR"} />
+                  <div className="sm:col-span-2"><Info label="Justification" value={cd.justification} /></div>
+                  {cd.belowMinimumService && (
+                    <div className="sm:col-span-2">
+                      <Alert kind="warning">Less than {cd.minMonthsService} months&apos; continuous service when raised (Promotion &amp; Increment Policy §4). This is a warning only; the decision rests with Management.</Alert>
+                    </div>
+                  )}
+                  <p className="text-xs text-slate-500 sm:col-span-2">Approval records the decision only. HR updates the salary, designation and grade on the employee record by hand. The employee is told the outcome only.</p>
                 </>
               )}
               {r.type === "INTERNSHIP_CONVERSION" && (
@@ -404,6 +447,21 @@ export default function RequestDetailPage() {
                       <Field label="Salary to (PKR)"><Input type="number" min={0} value={budget.salaryMax} onChange={(e) => setBudget({ ...budget, salaryMax: e.target.value })} /></Field>
                     </div>
                     <Field label="Budget note (optional)"><Input value={budget.budgetNote} onChange={(e) => setBudget({ ...budget, budgetNote: e.target.value })} /></Field>
+                  </div>
+                )}
+                {careerHrStep && (
+                  <div className="space-y-3 rounded-md bg-slate-50 p-3 ring-1 ring-slate-200">
+                    <p className="text-sm text-slate-700">Enter {r.type === "INCREMENT" ? "the increment amount and " : ""}the effective date before approving. Management then decides.</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {r.type === "INCREMENT" && (
+                        <Field label="Increment amount (PKR per month)">
+                          <Input type="number" min={1} step="any" value={careerValues.incrementAmount} onChange={(e) => setCareerStep({ ...careerValues, incrementAmount: e.target.value })} />
+                        </Field>
+                      )}
+                      <Field label="Effective date">
+                        <Input type="date" value={careerValues.effectiveDate} onChange={(e) => setCareerStep({ ...careerValues, effectiveDate: e.target.value })} />
+                      </Field>
+                    </div>
                   </div>
                 )}
                 {r.loanFinanceDecision && r.loan && "amountRequested" in r.loan && (

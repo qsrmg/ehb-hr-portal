@@ -97,6 +97,8 @@ export const SETTING_DEFAULTS = {
   "loan.maxPercentOfSalary": { value: "50", label: "Maximum loan/advance as a percentage of monthly salary (Loan / Salary Advance Policy §2)" },
   "loan.minMonths": { value: "2", label: "Minimum repayment period, in months (Loan / Salary Advance Policy §3)" },
   "loan.maxMonths": { value: "4", label: "Maximum repayment period, in months (Loan / Salary Advance Policy §3)" },
+  // Promotion & Increment Policy §4.1: shown as a warning on the request, never a block (§4.3-4.4).
+  "promotion.minMonthsService": { value: "2", label: "Months of continuous service below which an increment or promotion request shows a warning (Promotion & Increment Policy §4.1: two months; 0 = off)" },
   "loan.hrStepEnabled": { value: "0", label: "Also require HR approval before Finance's final decision on a loan/advance", boolean: true },
   "loan.lineManagerOnFirstRequestOnly": { value: "0", label: "Only require Line Manager approval on an employee's first loan/advance request (later ones skip straight to Finance)", boolean: true },
   // Code of Conduct §19 (Employment of Relatives). See DECISIONS.md.

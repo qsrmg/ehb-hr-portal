@@ -11,6 +11,7 @@ import type { Profile } from "@/lib/types";
 import { AssetClearanceCard } from "@/components/AssetPanels";
 import { ProbationCard } from "@/components/ProbationCard";
 import { InternshipCard } from "@/components/InternshipCard";
+import { CareerCard } from "@/components/CareerCard";
 import { QualificationCard } from "@/components/QualificationCard";
 import { DocumentsCard } from "@/components/DocumentsCard";
 import { PhotoUpload } from "@/components/PhotoUpload";
@@ -194,6 +195,8 @@ export default function EmployeeDetailPage() {
       <ProbationCard emp={emp} canAct={isHr} onChanged={reload} />
 
       <InternshipCard emp={emp} canAct={isHr} onChanged={reload} />
+
+      {emp.id !== user?.id && <CareerCard employeeId={emp.id} fullName={emp.fullName} />}
 
       <QualificationCard employeeId={emp.id} canAct={isHr} canSelfEdit={emp.id === user?.id} />
 

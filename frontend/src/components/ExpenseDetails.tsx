@@ -125,9 +125,17 @@ export function ExpenseDetails({ requestId, expense, canAdjust, canMarkPaid, pay
   onChanged: () => void;
 }) {
   const changed = expense.totalApproved !== expense.totalClaimed;
+  const noReceiptLines = expense.lines.filter((l) => l.noReceiptExplanation).length;
   return (
     <div className="space-y-6">
       <Card title={`Expenses (${expense.lines.length})`}>
+        {noReceiptLines > 0 && (
+          <div className="mb-3">
+            <Alert kind="warning">
+              {noReceiptLines === 1 ? "One line has" : `${noReceiptLines} lines have`} no receipt. Under the Expense Claim and Reimbursement Policy (§6), the Line Manager and Finance must each be satisfied with the written explanation before approving.
+            </Alert>
+          </div>
+        )}
         {canAdjust && <div className="mb-3"><Alert kind="info">As Finance you can reduce or reject single lines (with a reason the employee will see), then approve or reject the whole claim.</Alert></div>}
         <Table head={["Date", "Category", "Description", "Claimed", "Approved", "Receipt", ...(canAdjust ? [""] : [])]}>
           {expense.lines.map((l) => {
@@ -148,7 +156,8 @@ export function ExpenseDetails({ requestId, expense, canAdjust, canMarkPaid, pay
                     </div>
                   )}
                   {l.allowanceJustification && <div className="mt-1 text-xs text-amber-800">Salary allowance — justification: {l.allowanceJustification}</div>}
-                  {l.noReceiptExplanation && <div className="mt-1 text-xs text-slate-500">No receipt: {l.noReceiptExplanation}</div>}
+                  {/* Expense Claim and Reimbursement Policy §6: a line without a receipt needs the Line Manager's and Finance's sign-off, so it is called out to them. */}
+                  {l.noReceiptExplanation && <div className="mt-1 text-xs text-amber-800">No receipt — explanation: {l.noReceiptExplanation}</div>}
                   {l.lateJustification && <div className="mt-1 text-xs text-amber-800">Submitted late: {l.lateJustification}</div>}
                   {l.financeReason && <div className="mt-1 text-xs text-red-700">Finance: {l.financeReason}</div>}
                 </Td>

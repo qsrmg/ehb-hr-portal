@@ -23,6 +23,7 @@ const GROUPS: { title: string; prefixes: string[]; topic?: PolicyTopic }[] = [
   { title: "Performance", prefixes: ["performance."], topic: "performance" },
   { title: "Hiring", prefixes: ["hiring."], topic: "hiring_eligibility" },
   { title: "Loans", prefixes: ["loan."], topic: "loan" },
+  { title: "Increment and promotion", prefixes: ["promotion."], topic: "promotion_increment" },
   { title: "Assets", prefixes: ["assets."], topic: "assets" },
   { title: "Activity monitoring", prefixes: ["activity."] },
   { title: "Tasks", prefixes: ["tasks."] },

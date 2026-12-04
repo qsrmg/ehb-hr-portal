@@ -7,6 +7,7 @@ import { patch } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/auth";
 import { QualificationCard } from "@/components/QualificationCard";
 import { InternshipCard } from "@/components/InternshipCard";
+import { MyCareerDecisions } from "@/components/CareerCard";
 import { RelativesCard } from "@/components/RelativesCard";
 import { DocumentsCard } from "@/components/DocumentsCard";
 import { PhotoUpload } from "@/components/PhotoUpload";
@@ -112,6 +113,8 @@ export default function ProfilePage() {
       </Card>
 
       <InternshipCard emp={data} canAct={false} />
+
+      <MyCareerDecisions />
 
       <QualificationCard employeeId={data.id} canAct={false} canSelfEdit />
 

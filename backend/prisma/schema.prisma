@@ -216,6 +216,8 @@ model Employee {
   qualificationExceptionsGranted QualificationException[]        @relation("QualificationExceptionGrantedBy")
   internshipDecisions            InternshipDecision[]            @relation("InternshipDecisionEmployee")
   internshipDecisionsMade        InternshipDecision[]            @relation("InternshipDecisionBy")
+  careerDecisions                CareerDecision[]                @relation("CareerDecisionEmployee")
+  careerDecisionsMade            CareerDecision[]                @relation("CareerDecisionBy")
   loansFacilityWithdrawn         LoanRequest[]                   @relation("LoanFacilityWithdrawnBy")
   loansSettledEarly              LoanRequest[]                   @relation("LoanSettledEarlyBy")
   loanInstalmentsRecovered       LoanInstalment[]                @relation("LoanInstalmentRecoveredBy")
@@ -489,6 +491,8 @@ enum RequestType {
   INTERNSHIP_CONVERSION
   OVERTIME
   LOAN
+  INCREMENT
+  PROMOTION
 }
 
 enum RequestStatus {
@@ -537,6 +541,7 @@ model Request {
   trainingRequest         TrainingRequest?
   qualificationException  QualificationException?
   internshipDecision      InternshipDecision?
+  careerDecision          CareerDecision?
   overtimeRequest         OvertimeRequest?
   loanRequest             LoanRequest?
 
@@ -2049,6 +2054,33 @@ model InternshipDecision {
   decidedById               Int
   decidedBy                 Employee  @relation("InternshipDecisionBy", fields: [decidedById], references: [id])
   createdAt                 DateTime  @default(now())
+}
+
+/**
+ * Promotion & Increment Policy §7: Management's final decision on an INCREMENT or PROMOTION request (raised by
+ * the employee's Line Manager, their Head of Department or HR; HR enters the increment amount and the
+ * effective date at its step). A record of the decision only: approving it never changes the employee's
+ * salary, designation or grade fields, which HR updates by hand. No formula links a rating to an amount (§5).
+ */
+model CareerDecision {
+  id                Int         @id @default(autoincrement())
+  employeeId        Int
+  employee          Employee    @relation("CareerDecisionEmployee", fields: [employeeId], references: [id])
+  kind              RequestType // INCREMENT or PROMOTION
+  incrementAmount   Decimal?    @db.Decimal(12, 2) // INCREMENT: monthly increase in PKR, as HR entered it
+  basicSalaryBefore Decimal?    @db.Decimal(12, 2) // INCREMENT: basic salary on file when decided, if any
+  designationBefore String? // PROMOTION
+  newDesignation    String? // PROMOTION
+  gradeBefore       String? // PROMOTION
+  newGrade          String? // PROMOTION
+  effectiveDate     DateTime    @db.Date
+  requestId         Int         @unique
+  request           Request     @relation(fields: [requestId], references: [id])
+  decidedById       Int
+  decidedBy         Employee    @relation("CareerDecisionBy", fields: [decidedById], references: [id])
+  createdAt         DateTime    @default(now())
+
+  @@index([employeeId])
 }
 
 // ---------------------------------------------------------------------------

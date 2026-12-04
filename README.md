@@ -141,6 +141,14 @@ One command runs every browser test (design screenshots, a no-dead-links click-t
 - **Misrepresentation or misuse:** Finance or HR can withdraw the facility with a note; the amount already owed stays recoverable.
 - **On exit:** an outstanding balance is pre-filled into the final settlement, the same pattern as an unsettled travel advance.
 
+## Increment and promotion
+
+- **Raise** (employee record, or *Team* → an employee): the employee's Line Manager, their Head of Department or HR raises an *Increment* or a *Promotion* with a justification. A promotion proposes a designation from the Designations list and, optionally, a grade. Nobody can raise one for themselves, and only one request of each kind can be open for an employee at a time.
+- **Approval chain:** HR, then Management. HR enters the increment amount (PKR per month) and the effective date at its step; an HR raiser enters them when raising.
+- **Two months' service:** less than two months' continuous service (a setting) shows a warning to HR and Management. It never blocks the request.
+- **Decision only:** approval records the decision with the salary, designation and grade on file at the time. It does not change the employee record; HR updates that by hand.
+- **Privacy:** HR, Management, the raiser, the Line Manager and the HOD see the request and the amount. The employee sees the outcome only (approved or not approved), on *My profile*, and gets a notification without the amount. Finance and Admin do not see it.
+
 ## Dashboard widgets
 
 Below the greeting and KPI cards, every widget shows only real data, and says so plainly when there is none (for example "No data since 6 Nov 2026" when attendance has not been imported since then).
@@ -157,6 +165,7 @@ Below the greeting and KPI cards, every widget shows only real data, and says so
 
 ## Expense claims
 
+- **No receipt:** a line without a receipt shows its written explanation in amber, and the claim carries a notice for the Line Manager and Finance to check it before approving (Expense Policy §6).
 - **Approval chain:** Line Manager, then HR, then Finance. Claims above *Expense: Management also approves above* (off by default) add a Management step before Finance. A Head of Department's own claim, or a claim from someone with no Line Manager, goes Management → HR → Finance. The Head of Department is not a step.
 - **Nobody approves twice or their own claim:** the HR step is never the claimant or anyone named on an earlier step (e.g. a Line Manager who also holds HR), and Finance is never the claimant or anyone who approved earlier. If no HR user can take the step (for example HR's own claim with no other HR user), it is left out and the claim goes straight on, as with any other step that has nobody to send it to. Steps are taken in order; nobody can act on a later step early.
 - **Notifications:** each approver is asked in turn; the employee is told after every step who has it next, and on final approval. Finance is then told the claim is ready to pay. A rejection (with a reason) ends the claim and the employee is told; a return sends it back for changes, and resubmitting restarts the chain.

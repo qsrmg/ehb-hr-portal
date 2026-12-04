@@ -36,6 +36,7 @@ import {
   BUDGET_STEP_LABELS, canSeeSalary, internshipConversionApproved, internshipExtensionApproved, manpowerActed, manpowerApproved,
   manpowerStepApproved, qualificationExceptionApproved,
 } from "../services/hiring.js";
+import { careerApproved, careerStepApproved, canSeeCareerRequest, isCareerType, notifyDecision, prepareCareer, type CareerData } from "../services/career.js";
 
 /** Goals and results are prepared on the scorecard, not as a form the employee fills in. */
 const PERFORMANCE_TYPES = new Set<RequestType>(["PERFORMANCE_GOALS", "PERFORMANCE_REVIEW"]);
@@ -252,6 +253,7 @@ async function prepare(
   if (type === "RESIGNATION") return prepareResignation(user, body, existingId);
   if (type === "TRAINING") return prepareTraining(user, body, existingId);
   if (type === "LOAN") return prepareLoan(user, body, existingId);
+  if (type === "INCREMENT" || type === "PROMOTION") return prepareCareer(type, user, body, existingId);
 
   if (type === "RELIGIOUS_ACCOMMODATION") {
     const input = parse(accommodationSchema, body);
@@ -456,6 +458,9 @@ const decisionSchema = z.object({
   loanAmount: z.coerce.number().positive().optional(),
   loanMonths: z.coerce.number().int().optional(),
   salaryBasis: z.coerce.number().positive().optional(),
+  // Increment / Promotion: HR enters the increment amount (PKR per month) and the effective date at its step
+  incrementAmount: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().optional()),
+  effectiveDate: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().optional()),
 });
 type Decision = z.infer<typeof decisionSchema>;
 
@@ -646,6 +651,7 @@ const onApproved: OnApproved = async (tx, requestId, finalApproverId) => {
   if (request.type === "QUALIFICATION_EXCEPTION") await qualificationExceptionApproved(tx, requestId, finalApproverId);
   if (request.type === "INTERNSHIP_EXTENSION") await internshipExtensionApproved(tx, requestId, finalApproverId);
   if (request.type === "INTERNSHIP_CONVERSION") await internshipConversionApproved(tx, requestId, finalApproverId);
+  if (request.type === "INCREMENT" || request.type === "PROMOTION") await careerApproved(tx, requestId, finalApproverId);
   // LETTER: the PDF is generated on download from the approved request.
   // EXPENSE: Finance marks the claim as paid afterwards.
 };
@@ -663,6 +669,8 @@ const TYPE_ROUTES: Record<string, RequestType> = {
   "religious-accommodation": "RELIGIOUS_ACCOMMODATION",
   overtime: "OVERTIME",
   loan: "LOAN",
+  increment: "INCREMENT",
+  promotion: "PROMOTION",
 };
 
 async function saveAttachments(tx: Tx, requestId: number, files: Express.Multer.File[]) {
@@ -754,9 +762,11 @@ for (const action of ["approve", "reject", "return"] as const) {
     }
     const resignation = resignationDecision(body, user.id);
     const loan = loanDecision(body);
+    const career = careerStepApproved(body);
     await actOnRequest(id, user, action.toUpperCase() as "APPROVE", body.comment, onApproved, async (tx, ctx) => {
       await resignation(tx, ctx);
       await loan(tx, ctx);
+      await career(tx, ctx);
       await manpowerStepApproved(tx, ctx, body, user.id);
     });
     if (action === "approve") {
@@ -775,6 +785,11 @@ for (const action of ["approve", "reject", "return"] as const) {
     }
     if (kind && PERFORMANCE_TYPES.has(kind.type) && action !== "reject") await performanceActed(id, action);
     if (kind?.type === "MANPOWER") await manpowerActed(id, action, user.id);
+    // Promotion & Increment Policy: the employee is told the outcome only, whichever step rejected it.
+    if (kind && isCareerType(kind.type) && action === "reject") {
+      const r = await prisma.request.findUniqueOrThrow({ where: { id }, select: { employeeId: true, data: true } });
+      await notifyDecision(kind.type, r.data as unknown as CareerData, r.employeeId, id, false);
+    }
     res.json({ ok: true });
   });
 }
@@ -937,6 +952,11 @@ async function loadForUser(id: number, user: AuthUser): Promise<Detail> {
     // Employment Eligibility Policy §7, slice 3: visible wherever probation status is today — the subject
     // employee themselves, their Line Manager, HR and Management — not the HR raiser's own manager, which the
     // generic rule below would otherwise grant.
+    // Promotion & Increment Policy: HR, Management, the raiser and the Line Manager and HOD recorded on the
+    // request; never the employee it is about (they see the outcome only, on their profile), nor the raiser's
+    // own manager, whom the generic rule below would otherwise let in.
+    : r.type === "INCREMENT" || r.type === "PROMOTION"
+    ? canSeeCareerRequest(user, r.employeeId, r.data as Partial<CareerData>)
     : r.type === "INTERNSHIP_EXTENSION" || r.type === "INTERNSHIP_CONVERSION"
     ? hasRole(user, "HR", "MANAGEMENT") ||
       (r.data as { employeeId?: number; managerId?: number | null }).employeeId === user.id ||

@@ -27,6 +27,7 @@ import { activityRouter } from "./modules/activity.js";
 import { tasksRouter } from "./modules/tasks.js";
 import { policiesRouter } from "./modules/policies.js";
 import { relativesRouter } from "./modules/relatives.js";
+import { careerRouter } from "./modules/career.js";
 import { errorHandler, notFound } from "./middleware/error.js";
 
 export const app = express();
@@ -50,6 +51,7 @@ app.use("/api/finance", financeRouter);
 app.use("/api/attendance", attendanceRouter);
 app.use("/api/leave", leaveRouter);
 app.use("/api/requests", requestsRouter);
+app.use("/api/career", careerRouter);
 app.use("/api/payroll", payrollRouter);
 app.use("/api/documents", documentsRouter);
 app.use("/api/expenses", expensesRouter);

@@ -7,6 +7,7 @@ import { AttendanceTable, MonthPicker, type MonthData } from "@/components/Atten
 import { TeamAssets } from "@/components/AssetPanels";
 import { post } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { CareerCard } from "@/components/CareerCard";
 import { useAuth, hasRole } from "@/lib/auth";
 import { currentMonth, fmtDate, todayYmd } from "@/lib/format";
 import type { Profile } from "@/lib/types";
@@ -179,6 +180,7 @@ export default function TeamPage() {
                 </p>
                 {convertMsg && <Alert kind={convertMsg.kind}>{convertMsg.text}</Alert>}
                 <AttendanceTable data={member.data} onConvertAbsence={hasRole(user, "HR") ? convertAbsence : undefined} />
+                <CareerCard key={memberId} employeeId={memberId} fullName={member.data.employee.fullName} />
               </>
             )}
           </div>
